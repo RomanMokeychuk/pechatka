@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Відбиток — редактор Word</title>
+<meta name="theme-color" content="#222326">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" id="sdCss" href="https://cdn.jsdelivr.net/npm/superdoc@2/dist-cdn/superdoc.min.css">
+<style>
+/*
+VOICE: той самий робочий стіл, тільки замість штемпеля — друкарська машинка.
+IDEA: аркуш Word посередині сірого столу, зверху панель дій.
+PICTURE: сам документ.
+COLOUR and TYPE: графіт + золото, Manrope для інтерфейсу.
+LAYOUT: шапка з діями, під нею панель форматування, далі документ.
+*/
+:root{color-scheme:light dark;--bg:light-dark(#e7e6e2,#17181a);--panel:light-dark(#ffffff,#222326);--ink:light-dark(#1d1e20,#ecebe7);
+--mute:light-dark(#6b6c70,#9c9da2);--line:light-dark(#d4d2cc,#34363a);--gold:#b8912f;--gold2:light-dark(#8a6a1c,#d8b45a);--desk:light-dark(#cfcdc7,#0f1011);--danger:#b3261e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--desk);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif}
+button{font:inherit;cursor:pointer}
+.top{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px max(3vw,16px);background:var(--panel);border-bottom:1px solid var(--line)}
+.logo{display:flex;align-items:center;gap:10px;margin-right:auto;color:inherit;text-decoration:none}
+.logo svg{width:38px;height:38px}.logo b{display:block;font-size:19px;line-height:1.1}.logo small{display:block;font-size:12px;color:var(--mute);font-weight:600}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-weight:600;display:inline-flex;align-items:center;gap:8px;text-decoration:none}
+.btn:hover{border-color:var(--gold)}.btn.main{background:var(--gold);border-color:var(--gold);color:#fff}
+.btn:disabled{opacity:.45;cursor:default}
+.btn:focus-visible{outline:3px solid var(--gold2);outline-offset:2px}
+.fname{display:flex;align-items:center;gap:6px;font-weight:800}
+.fname input{font:inherit;font-size:16px;min-height:40px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg);color:var(--ink);width:min(340px,50vw)}
+.fname input:focus{outline:2px solid var(--gold);border-color:var(--gold)}
+.fname span{color:var(--mute);font-weight:600}
+#toolbar{background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:69px;z-index:15}
+#toolbar:empty{display:none}
+main{padding:20px max(2vw,8px) 60px}
+#editor{max-width:1000px;margin:0 auto;min-height:60vh}
+.start{max-width:760px;margin:6vh auto;background:var(--bg);border:2px dashed light-dark(#a9a69e,#45474c);border-radius:18px;padding:36px 28px;text-align:center}
+.start.over{border-color:var(--gold)}
+.start b{display:block;font-size:22px;margin-bottom:6px}
+.hint{color:var(--mute);font-size:14px;margin:6px 0}
+.tpls{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-top:22px;text-align:left}
+.tpl{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:6px 6px 6px 14px}
+.tpl button.o{flex:1;border:0;background:none;color:var(--ink);text-align:left;font-weight:600;min-height:40px;padding:0}
+.tpl button.x{border:0;background:none;color:var(--mute);width:36px;height:36px;border-radius:8px;font-size:18px}
+.tpl button.x:hover{color:var(--danger)}
+h3{margin:26px 0 0;font-size:15px;text-align:left}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:10px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;z-index:50}
+.toast.on{opacity:1}
+.busy{position:fixed;inset:0;background:rgba(20,21,23,.5);display:none;place-items:center;z-index:40;color:#fff;font-weight:700;font-size:18px}
+.busy.on{display:grid}
+.dropAll{position:fixed;inset:0;z-index:45;display:none;place-items:center;background:rgba(20,21,23,.55);pointer-events:none}
+.dropAll.on{display:grid}.dropAll div{border:3px dashed var(--gold);border-radius:22px;background:var(--panel);padding:36px 44px;font-size:24px;font-weight:800}
+@media(max-width:700px){#toolbar{top:0;position:static}.fname input{width:60vw}}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="logo" href="./" title="До печаток">
+    <svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#222326"/><g fill="none" stroke="#c9a23f"><circle cx="256" cy="256" r="172" stroke-width="18"/><circle cx="256" cy="256" r="134" stroke-width="6"/></g><path d="M118 300 C150 232 196 214 196 258 C196 300 160 320 178 286 C196 252 236 230 250 266 C262 296 286 300 306 264 C322 236 342 230 350 252 C358 274 376 276 448 228" fill="none" stroke="#f3e3ae" stroke-width="17" stroke-linecap="round"/></svg>
+    <div><b>Відбиток</b><small>редактор Word</small></div>
+  </a>
+  <label class="fname" id="fnBox" hidden><input id="fn" type="text" spellcheck="false" aria-label="Назва файлу"><span>.docx</span></label>
+  <button class="btn" id="openBtn">Відкрити .docx</button>
+  <button class="btn" id="tplBtn" hidden title="Зберегти цей документ як шаблон для нових заявок">Як шаблон</button>
+  <button class="btn" id="docxBtn" disabled>Зберегти DOCX</button>
+  <button class="btn main" id="pdfBtn" disabled title="Зробити PDF і відкрити його для печатки">PDF і печатка →</button>
+</header>
+<div id="toolbar"></div>
+<main>
+  <div class="start" id="start">
+    <b>Перетягніть сюди файл .docx</b>
+    <p class="hint">Або натисніть «Відкрити .docx». Старі файли .doc спершу збережіть у Word як .docx.</p>
+    <p><button class="btn main" id="openBtn2">Відкрити .docx</button></p>
+    <div id="draftBox" hidden><button class="btn" id="draftBtn">Продовжити останню чернетку</button></div>
+    <h3 id="tplTitle" hidden>Мої шаблони</h3>
+    <div class="tpls" id="tpls"></div>
+  </div>
+  <div id="editor" hidden></div>
+</main>
+<input type="file" id="fIn" accept=".docx,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
+<div class="busy" id="busy"><span id="busyT">Зачекайте…</span></div>
+<div class="dropAll" id="dropAll"><div>Відпустіть .docx</div></div>
+<div class="toast" id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/superdoc@2/dist-cdn/superdoc.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+function toast(t,ms){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),ms||3500)}
+function busy(t){$('busyT').textContent=t||'Зачекайте…';$('busy').classList.toggle('on',!!t)}
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+/* ---------- сховище (та сама база, що й у «Відбитку») ---------- */
+function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('vidbytok',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+async function idbDo(mode,fn){const db=await idb();return new Promise((res,rej)=>{const t=db.transaction('kv',mode);const r=fn(t.objectStore('kv'));t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error)})}
+const kvGet=k=>idbDo('readonly',o=>o.get(k)),kvSet=(k,v)=>idbDo('readwrite',o=>o.put(v,k)),kvDel=k=>idbDo('readwrite',o=>o.delete(k));
+
+/* ---------- SuperDoc ---------- */
+function SDClass(){const g=window.SuperDoc;return g&&(typeof g==='function'?g:g.SuperDoc)}
+let sd=null,curName='',dirty=false;
+const clean=n=>String(n||'').replace(/\.(docx?|pdf)$/i,'').replace(/[\\/:*?"<>|]+/g,'-').trim();
+
+async function openDocx(blob,name){
+  const SD=SDClass();
+  if(!SD){toast('Редактор не завантажився — перевірте інтернет і оновіть сторінку',6000);return}
+  busy('Відкриваю документ…');
+  try{if(sd&&sd.destroy)sd.destroy()}catch(e){}
+  $('editor').textContent='';$('toolbar').textContent='';
+  $('start').hidden=true;$('editor').hidden=false;
+  curName=clean(name)||'Документ';$('fn').value=curName;$('fnBox').hidden=false;$('tplBtn').hidden=false;
+  const file=blob instanceof File?blob:new File([blob],curName+'.docx',{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+  let done=false;
+  const ready=()=>{if(done)return;done=true;busy(null);$('docxBtn').disabled=false;$('pdfBtn').disabled=false;dirty=false};
+  try{
+    sd=new SD({
+      selector:'#editor',toolbar:'#toolbar',document:file,documentMode:'editing',
+      user:{name:'Grandar',email:'mrs@grandarltd.com'},
+      onReady:ready,
+      onContentError:({error})=>{busy(null);toast('Не вдалося прочитати документ: '+(error&&error.message||'помилка'),6000)},
+      onException:({error})=>{console.error(error)}
+    });
+    if(sd&&sd.on){try{sd.on('ready',ready)}catch(e){}}
+  }catch(err){busy(null);toast('Помилка редактора: '+err.message,6000);return}
+  setTimeout(()=>{if(!done){ready()}},12000);   // запасний варіант, якщо подія не прийде
+}
+async function exportDocx(){
+  if(!sd)throw new Error('нема документа');
+  const r=await sd.export({triggerDownload:false,isFinalDoc:true});
+  if(r instanceof Blob)return r;
+  if(Array.isArray(r)&&r[0]instanceof Blob)return r[0];
+  throw new Error('експорт не повернув файл');
+}
+
+/* ---------- відкриття ---------- */
+$('openBtn').onclick=$('openBtn2').onclick=()=>$('fIn').click();
+$('fIn').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)openFile(f)};
+function openFile(f){
+  if(/\.doc$/i.test(f.name)){toast('Формат .doc старий. У Word: Файл → Зберегти як → формат .docx, і відкрийте його тут.',7000);return}
+  if(!/\.docx$/i.test(f.name)){toast('Потрібен файл .docx');return}
+  openDocx(f,f.name);
+}
+let dragN=0;const hasFiles=e=>e.dataTransfer&&Array.from(e.dataTransfer.types||[]).includes('Files');
+addEventListener('dragenter',e=>{if(!hasFiles(e))return;e.preventDefault();dragN++;$('dropAll').classList.add('on')});
+addEventListener('dragover',e=>{if(hasFiles(e))e.preventDefault()});
+addEventListener('dragleave',e=>{if(hasFiles(e)&&--dragN<=0){dragN=0;$('dropAll').classList.remove('on')}});
+addEventListener('drop',e=>{if(!hasFiles(e))return;e.preventDefault();dragN=0;$('dropAll').classList.remove('on');const f=e.dataTransfer.files[0];if(f)openFile(f)});
+
+$('fn').addEventListener('input',()=>{curName=clean($('fn').value)||curName});
+$('fn').addEventListener('keydown',e=>{if(e.key==='Enter')e.target.blur()});
+
+/* ---------- збереження DOCX ---------- */
+const canPick=!!window.showSaveFilePicker&&!matchMedia('(pointer:coarse)').matches;
+function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove()}
+$('docxBtn').onclick=async()=>{
+  const name=curName+'.docx';let fh=null;
+  if(canPick){try{fh=await showSaveFilePicker({suggestedName:name,id:'vidbytok-docx',types:[{description:'Word',accept:{'application/vnd.openxmlformats-officedocument.wordprocessingml.document':['.docx']}}]})}catch(err){if(err.name==='AbortError')return}}
+  busy('Зберігаю DOCX…');
+  try{
+    const blob=await exportDocx();
+    if(fh){const w=await fh.createWritable();await w.write(blob);await w.close();toast('Збережено: '+fh.name)}
+    else{dl(blob,name);toast('Файл: '+name)}
+    kvSet('draft',{name:curName,blob,t:Date.now()}).catch(()=>{});dirty=false;
+  }catch(err){toast('Не вдалося зберегти DOCX: '+err.message,6000)}
+  busy(null);
+};
+
+/* ---------- PDF: сторінки редактора → картинки → PDF ---------- */
+function findPages(){
+  // шукаємо елементи-аркуші: однакової ширини, пропорції близько A4/Letter
+  const root=$('editor');const all=[...root.querySelectorAll('div,section')];
+  const cand=all.filter(el=>{const r=el.getBoundingClientRect();if(r.width<300)return false;const k=r.height/r.width;return k>1.25&&k<1.5});
+  if(!cand.length)return[];
+  const byW={};cand.forEach(el=>{const w=Math.round(el.getBoundingClientRect().width);(byW[w]=byW[w]||[]).push(el)});
+  let best=[];for(const k in byW)if(byW[k].length>best.length||(byW[k].length===best.length&&+k>Math.round(best[0].getBoundingClientRect().width)))best=byW[k];
+  // лишаємо зовнішні елементи (без предків з того ж набору)
+  const set=new Set(best);return best.filter(el=>{let p=el.parentElement;while(p&&p!==root){if(set.has(p))return false;p=p.parentElement}return true});
+}
+async function makePdf(){
+  if(!window.html2canvas||!window.PDFLib)throw new Error('бібліотеки PDF не завантажились');
+  document.activeElement&&document.activeElement.blur&&document.activeElement.blur();
+  const pages=findPages();
+  if(!pages.length)throw new Error('не знайшов сторінок документа');
+  const pdf=await PDFLib.PDFDocument.create();
+  for(let i=0;i<pages.length;i++){
+    busy('Готую PDF… сторінка '+(i+1)+' з '+pages.length);
+    pages[i].scrollIntoView({block:'center'});await new Promise(r=>setTimeout(r,120));
+    const c=await html2canvas(pages[i],{scale:2.5,backgroundColor:'#ffffff',useCORS:true,logging:false});
+    const jpg=await new Promise(r=>c.toBlob(r,'image/jpeg',0.92));
+    const im=await pdf.embedJpg(new Uint8Array(await jpg.arrayBuffer()));
+    const W=595.28,H=W*c.height/c.width;               // ширина A4, висота за пропорцією
+    pdf.addPage([W,H]).drawImage(im,{x:0,y:0,width:W,height:H});
+  }
+  return await pdf.save();
+}
+$('pdfBtn').onclick=async()=>{
+  busy('Готую PDF…');
+  try{
+    try{const d=await exportDocx();await kvSet('draft',{name:curName,blob:d,t:Date.now()})}catch(e){}
+    const bytes=await makePdf();
+    // передаємо у «Відбиток»: документ відкриється там, де ставляться печатки
+    await kvSet('doc',{docs:[{name:curName+'.pdf',bytes}],placed:[],removed:[]});
+    busy('Відкриваю для печатки…');location.href='./';
+  }catch(err){busy(null);toast('Не вдалося зробити PDF: '+err.message+'. Можна: Файл → Друк → Зберегти як PDF.',8000)}
+};
+
+/* ---------- шаблони й чернетка ---------- */
+async function loadTpls(){
+  let list=[];try{list=(await kvGet('tpls'))||[]}catch(e){}
+  const box=$('tpls');box.textContent='';$('tplTitle').hidden=!list.length;
+  list.forEach((t,i)=>{
+    const d=document.createElement('div');d.className='tpl';
+    const o=document.createElement('button');o.className='o';o.textContent=t.name;o.title='Відкрити шаблон';
+    o.onclick=()=>openDocx(t.blob,t.name+' (нова)');
+    const x=document.createElement('button');x.className='x';x.textContent='×';x.title='Видалити шаблон';
+    let arm=false;x.onclick=async()=>{if(!arm){arm=true;toast('Натисніть × ще раз, щоб видалити шаблон');setTimeout(()=>arm=false,3000);return}list.splice(i,1);await kvSet('tpls',list);loadTpls()};
+    d.append(o,x);box.append(d);
+  });
+}
+$('tplBtn').onclick=async()=>{
+  busy('Зберігаю шаблон…');
+  try{
+    const blob=await exportDocx();let list=(await kvGet('tpls'))||[];
+    list=list.filter(t=>t.name!==curName);list.unshift({name:curName,blob,t:Date.now()});
+    await kvSet('tpls',list);toast('Шаблон «'+curName+'» збережено — він буде на стартовому екрані редактора');
+  }catch(err){toast('Не вдалося зберегти шаблон: '+err.message,6000)}
+  busy(null);
+};
+(async()=>{
+  loadTpls();
+  try{const d=await kvGet('draft');if(d&&d.blob){$('draftBox').hidden=false;$('draftBtn').textContent='Продовжити: '+d.name;$('draftBtn').onclick=()=>openDocx(d.blob,d.name)}}catch(e){}
+})();
+// чернетка зберігається кожні 30 с, якщо були зміни
+$('editor').addEventListener('input',()=>dirty=true,true);
+$('editor').addEventListener('keyup',()=>dirty=true,true);
+setInterval(async()=>{if(!sd||!dirty)return;dirty=false;try{const b=await exportDocx();await kvSet('draft',{name:curName,blob:b,t:Date.now()})}catch(e){}},30000);
+if(!SDClass())toast('Редактор ще вантажиться або недоступний без інтернету',5000);
+}
+</script>
+</body>
+</html>
