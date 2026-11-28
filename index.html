@@ -171,6 +171,7 @@ label.chk[hidden]{display:none}
   <button class="btn big" id="dlNo">Без печаток</button>
   <button class="btn big" id="dlBoth">Обидва варіанти</button>
   <label class="chk" id="dlPickBox"><input type="checkbox" id="dlPick">Вибрати, куди зберегти</label>
+  <p class="hint" id="dlPickHint" style="font-size:13px;margin:-4px 0 0">Для кількох файлів виберіть окрему папку (наприклад «Підписані»). Chrome не дозволяє зберігати прямо в «Завантаження», «Документи» чи на «Робочий стіл».</p>
   <div class="row"><button class="btn" id="dlCancel">Скасувати</button></div>
 </div></div>
 <div class="toast" id="toast"></div>
@@ -511,6 +512,7 @@ $('save').onclick=()=>{
   if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
   $('dlInfo').textContent=(docs.length>1?'Файлів: '+docs.length+' · ':'')+'Печаток: '+placed.length;
   $('dlMergeBox').hidden=docs.length<2;
+  $('dlPickHint').hidden=!canPick||docs.length<2;
   $('dlModal').classList.add('on');$('dlWith').focus();
 };
 $('dlCancel').onclick=()=>$('dlModal').classList.remove('on');
