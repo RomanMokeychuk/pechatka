@@ -115,7 +115,25 @@ label.chk[hidden]{display:none}
 .card .pv img{max-width:100%;max-height:170px}
 .card input[type=text]{min-height:44px;font:inherit;font-size:16px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
-@media(max-width:760px){.bar{left:50%;max-width:calc(100vw - 16px);bottom:8px}.wrap{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid var(--line);position:static;height:auto}.lib{grid-template-columns:repeat(3,minmax(0,1fr))}.stamp img{height:70px}}
+.mob,.barOpen{display:none}
+@media(max-width:760px){
+  /* телефон: шапка закріплена й компактна, печатки й нижня панель згорнуті */
+  .top{position:sticky;top:0;z-index:8;padding:8px 10px;gap:6px}
+  .logo div{display:none}.logo svg{width:36px;height:36px}
+  .top .btn{min-height:40px;padding:0 12px;font-size:14px}
+  .mob{display:inline-flex}
+  #libToggle[aria-expanded=true]{border-color:var(--gold);color:var(--gold2)}
+  .wrap{grid-template-columns:1fr}
+  aside{display:none;position:fixed;top:var(--hh,58px);left:0;right:0;height:auto;max-height:68vh;overflow-y:auto;z-index:7;border-right:0;border-bottom:1px solid var(--line);box-shadow:0 10px 28px rgba(0,0,0,.35)}
+  body.lib-open aside{display:flex}
+  aside .hint,aside .sync{display:none}
+  .lib{grid-template-columns:repeat(3,minmax(0,1fr))}.stamp img{height:70px}
+  .bar{left:50%;max-width:calc(100vw - 16px);bottom:8px}
+  body:not(.bar-open) .bar{display:none}
+  .barOpen{position:fixed;right:12px;bottom:12px;z-index:6;box-shadow:0 4px 18px rgba(0,0,0,.3)}
+  body.has-doc:not(.bar-open) .barOpen{display:inline-flex}
+  main{padding-top:14px}
+}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 </style>
 </head>
@@ -126,6 +144,7 @@ label.chk[hidden]{display:none}
 <g fill="#c9a23f"><circle cx="410.0" cy="256.0" r="4.5"/><circle cx="406.1" cy="290.3" r="4.5"/><circle cx="394.7" cy="322.8" r="4.5"/><circle cx="376.4" cy="352.0" r="4.5"/><circle cx="352.0" cy="376.4" r="4.5"/><circle cx="322.8" cy="394.7" r="4.5"/><circle cx="290.3" cy="406.1" r="4.5"/><circle cx="256.0" cy="410.0" r="4.5"/><circle cx="221.7" cy="406.1" r="4.5"/><circle cx="189.2" cy="394.7" r="4.5"/><circle cx="160.0" cy="376.4" r="4.5"/><circle cx="135.6" cy="352.0" r="4.5"/><circle cx="117.3" cy="322.8" r="4.5"/><circle cx="105.9" cy="290.3" r="4.5"/><circle cx="102.0" cy="256.0" r="4.5"/><circle cx="105.9" cy="221.7" r="4.5"/><circle cx="117.3" cy="189.2" r="4.5"/><circle cx="135.6" cy="160.0" r="4.5"/><circle cx="160.0" cy="135.6" r="4.5"/><circle cx="189.2" cy="117.3" r="4.5"/><circle cx="221.7" cy="105.9" r="4.5"/><circle cx="256.0" cy="102.0" r="4.5"/><circle cx="290.3" cy="105.9" r="4.5"/><circle cx="322.8" cy="117.3" r="4.5"/><circle cx="352.0" cy="135.6" r="4.5"/><circle cx="376.4" cy="160.0" r="4.5"/><circle cx="394.7" cy="189.2" r="4.5"/><circle cx="406.1" cy="221.7" r="4.5"/></g>
 <path d="M118 300 C150 232 196 214 196 258 C196 300 160 320 178 286 C196 252 236 230 250 266 C262 296 286 300 306 264 C322 236 342 230 350 252 C358 274 376 276 448 228" fill="none" stroke="#f3e3ae" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/>
 </svg><div><b>Відбиток</b><small>печатки й підпис</small></div></div>
+  <button class="btn mob" id="libToggle" aria-expanded="false">Печатки ▾</button>
   <button class="btn" id="openDoc">Відкрити документ</button>
   <button class="btn main" id="save" disabled>Зберегти PDF</button>
 </header>
@@ -150,6 +169,7 @@ label.chk[hidden]{display:none}
     </div>
     <div class="pages" id="pages"></div>
     <div class="bar" id="bar" hidden>
+      <button class="btn mob" id="barHide" title="Згорнути панель">▼</button>
       <span id="docName"></span>
       <div class="zoom">
         <button class="btn" id="zOut" title="Зменшити (Ctrl −)">−</button>
@@ -195,6 +215,7 @@ label.chk[hidden]{display:none}
   <div class="row"><button class="btn" id="dlCancel">Скасувати</button><button class="btn main" id="dlGo">Зберегти</button></div>
 </div></div>
 <div class="toast" id="toast"></div>
+<button class="btn barOpen" id="barOpen" hidden title="Показати панель">▲ Панель</button>
 <div class="dropAll" id="dropAll"><div><b>Відпустіть файли</b><span>PDF, PNG або JPG — можна кілька одразу</span></div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -455,6 +476,7 @@ function pageCm(i){return pagePt(i)/72*2.54}
 function viewCenterY(r){return Math.min(Math.max((innerHeight/2-r.top)/r.height,0.08),0.9)}
 function place(s){
   if(!pages.length){toast('Спочатку відкрийте документ');return}
+  setLib(false);
   const pi=visiblePage();const r=pages[pi].el.getBoundingClientRect();
   if(!(s.cm>0))s.cm=4;
   const w=Math.min(1,s.cm/pageCm(pi));const hf=w*r.width/s.ar/r.height;
@@ -670,6 +692,19 @@ $('fBak').onchange=async e=>{
 };
 renderLib();
 restoreDoc();
+/* ---------- телефон: згортання печаток і нижньої панелі ---------- */
+function setLib(v){document.body.classList.toggle('lib-open',v);$('libToggle').setAttribute('aria-expanded',v?'true':'false');$('libToggle').textContent=v?'Печатки ▴':'Печатки ▾'}
+$('libToggle').onclick=()=>setLib(!document.body.classList.contains('lib-open'));
+$('barOpen').onclick=()=>document.body.classList.add('bar-open');
+$('barHide').onclick=()=>document.body.classList.remove('bar-open');
+$('barOpen').hidden=false;
+// клік по документу ховає список печаток
+$('main').addEventListener('pointerdown',()=>{if(document.body.classList.contains('lib-open'))setLib(false)});
+// висота шапки — щоб список печаток відкривався одразу під нею
+const hhObs=new ResizeObserver(()=>document.documentElement.style.setProperty('--hh',document.querySelector('.top').offsetHeight+'px'));hhObs.observe(document.querySelector('.top'));
+// позначка «документ відкрито» — показує кнопку «▲ Панель»
+const docObs=new MutationObserver(()=>document.body.classList.toggle('has-doc',!$('bar').hidden));docObs.observe($('bar'),{attributes:true,attributeFilter:['hidden']});
+document.body.classList.toggle('has-doc',!$('bar').hidden);
 }
 </script>
 </body>
