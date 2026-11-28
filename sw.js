@@ -1,6 +1,6 @@
 // Офлайн-кеш для «Печатки й підпис»
-const CACHE = 'pechatky-v23';
-const OWN = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'icon-maskable.png', 'favicon.svg', 'editor.html'];
+const CACHE = 'pechatky-v24';
+const OWN = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'icon-maskable.png', 'favicon.svg'];
 const LIBS = [
   'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
   'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',
@@ -20,18 +20,12 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   const own = url.origin === location.origin;
-  if (own && url.pathname.includes('/x2t/')) {
-    // конвертер великий і не змінюється — спочатку кеш
-    e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(r => {
-      if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
-      return r;
-    })));
-  } else if (own) {
+  if (own) {
     // свої файли: спочатку мережа (щоб оновлення підтягувались), без мережі — кеш
     e.respondWith(fetch(req).then(r => {
       const copy = r.clone(); caches.open(CACHE).then(c => c.put(req, copy)); return r;
     }).catch(() => caches.match(req).then(r => r || caches.match('index.html'))));
-  } else if (url.host === 'cdnjs.cloudflare.com' || url.host === 'cdn.jsdelivr.net' || url.host.endsWith('gstatic.com') || url.host === 'fonts.googleapis.com') {
+  } else if (url.host === 'cdnjs.cloudflare.com' || url.host.endsWith('gstatic.com') || url.host === 'fonts.googleapis.com') {
     // бібліотеки й шрифти: спочатку кеш
     e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(r => {
       if (r.ok || r.type === 'opaque') { const copy = r.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }

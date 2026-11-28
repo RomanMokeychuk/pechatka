@@ -126,7 +126,6 @@ label.chk[hidden]{display:none}
 <g fill="#c9a23f"><circle cx="410.0" cy="256.0" r="4.5"/><circle cx="406.1" cy="290.3" r="4.5"/><circle cx="394.7" cy="322.8" r="4.5"/><circle cx="376.4" cy="352.0" r="4.5"/><circle cx="352.0" cy="376.4" r="4.5"/><circle cx="322.8" cy="394.7" r="4.5"/><circle cx="290.3" cy="406.1" r="4.5"/><circle cx="256.0" cy="410.0" r="4.5"/><circle cx="221.7" cy="406.1" r="4.5"/><circle cx="189.2" cy="394.7" r="4.5"/><circle cx="160.0" cy="376.4" r="4.5"/><circle cx="135.6" cy="352.0" r="4.5"/><circle cx="117.3" cy="322.8" r="4.5"/><circle cx="105.9" cy="290.3" r="4.5"/><circle cx="102.0" cy="256.0" r="4.5"/><circle cx="105.9" cy="221.7" r="4.5"/><circle cx="117.3" cy="189.2" r="4.5"/><circle cx="135.6" cy="160.0" r="4.5"/><circle cx="160.0" cy="135.6" r="4.5"/><circle cx="189.2" cy="117.3" r="4.5"/><circle cx="221.7" cy="105.9" r="4.5"/><circle cx="256.0" cy="102.0" r="4.5"/><circle cx="290.3" cy="105.9" r="4.5"/><circle cx="322.8" cy="117.3" r="4.5"/><circle cx="352.0" cy="135.6" r="4.5"/><circle cx="376.4" cy="160.0" r="4.5"/><circle cx="394.7" cy="189.2" r="4.5"/><circle cx="406.1" cy="221.7" r="4.5"/></g>
 <path d="M118 300 C150 232 196 214 196 258 C196 300 160 320 178 286 C196 252 236 230 250 266 C262 296 286 300 306 264 C322 236 342 230 350 252 C358 274 376 276 448 228" fill="none" stroke="#f3e3ae" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/>
 </svg><div><b>Відбиток</b><small>печатки й підпис</small></div></div>
-  <a class="btn" href="editor.html" title="Відкрити .docx, редагувати, зберегти в Word і PDF" style="text-decoration:none">Редактор Word</a>
   <button class="btn" id="openDoc">Відкрити документ</button>
   <button class="btn main" id="save" disabled>Зберегти PDF</button>
 </header>
@@ -288,7 +287,7 @@ addEventListener('dragleave',e=>{if(!hasFiles(e))return;if(--dragN<=0)dropOff()}
 addEventListener('drop',e=>{
   if(!hasFiles(e))return;e.preventDefault();dropOff();
   const all=Array.from(e.dataTransfer.files),fs=all.filter(f=>/pdf|png|jpe?g/i.test(f.type+f.name));
-  if(!fs.length&&all.some(f=>/\.docx?$/i.test(f.name))){toast('Файли Word відкривайте в «Редакторі Word» (кнопка вгорі)');return}
+  if(!fs.length&&all.some(f=>/\.docx?$/i.test(f.name))){toast('Файли Word не підтримуються — збережіть документ як PDF і перетягніть сюди');return}
   if(!fs.length){toast('Підтримуються PDF, PNG і JPG');return}
   if(fs.length<all.length)toast('Пропущено файлів не того формату: '+(all.length-fs.length));
   openFiles(fs,docs.length>0);
