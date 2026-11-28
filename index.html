@@ -406,7 +406,7 @@ function place(s){
 }
 function addItem(p){placed.push(p);drawPlaced(p);select(p);persist()}
 function drawPlaced(p){
-  const page=pages[p.page].el;const d=document.createElement('div');d.className='pl '+p.kind;
+  const page=pages[p.page].el;const d=document.createElement('div');d.className='pl';
   const h=document.createElement('div');h.className='h';
   const x=document.createElement('button');x.className='d';x.textContent='×';x.title='Прибрати';
   x.onpointerdown=e=>e.stopPropagation();x.onclick=()=>remove(p);
