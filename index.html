@@ -64,7 +64,8 @@ main{background:var(--desk);padding:24px max(3vw,12px);overflow:auto;position:re
 .zoom{display:flex;align-items:center;gap:4px}
 .zoom .btn{padding:0 12px;min-width:44px;justify-content:center}
 #szVal{width:64px;min-height:44px;font:inherit;font-size:16px;text-align:center;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
-#zVal{min-width:58px;text-align:center;font-weight:600;font-variant-numeric:tabular-nums}
+#zVal{width:76px;min-height:44px;font:inherit;font-size:16px;font-weight:600;text-align:center;font-variant-numeric:tabular-nums;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+#zVal:focus,#szVal:focus{outline:2px solid var(--gold);border-color:var(--gold)}
 .page{position:relative;background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.22);line-height:0}
 .page canvas{display:block;width:100%;height:auto}
 .pnum{position:absolute;left:-2px;top:-20px;font-size:12px;color:var(--mute);line-height:1}
@@ -122,7 +123,7 @@ main{background:var(--desk);padding:24px max(3vw,12px);overflow:auto;position:re
       <span id="docName"></span>
       <div class="zoom">
         <button class="btn" id="zOut" title="Зменшити (Ctrl −)">−</button>
-        <span id="zVal">100%</span>
+        <input id="zVal" type="text" inputmode="numeric" value="100%" aria-label="Масштаб, %" title="Впишіть масштаб і натисніть Enter">
         <button class="btn" id="zIn" title="Збільшити (Ctrl +)">+</button>
         <button class="btn" id="zFit" title="По ширині (Ctrl 0)">По ширині</button>
       </div>
@@ -292,7 +293,7 @@ async function renderPages(){
     pages.push({el:div,pg,c,ar:vp1.width/vp1.height});
     div.addEventListener('pointerdown',e=>{if(e.target.tagName==='CANVAS')select(null)});
   }
-  $('zVal').textContent='100%';
+  $('zVal').value='100%';
   await drawPages();
 }
 async function drawPages(){
@@ -315,7 +316,7 @@ function setZoom(z){
   const fy=(innerHeight/2-r.top)/r.height,m=$('main');const fx=(m.scrollLeft+m.clientWidth/2)/Math.max(1,m.scrollWidth);
   zoom=z;const w=baseW()*zoom;
   pages.forEach(p=>p.el.style.width=w+'px');placed.forEach(pos);
-  $('zVal').textContent=Math.round(zoom*100)+'%';
+  if(document.activeElement!==$('zVal'))$('zVal').value=Math.round(zoom*100)+'%';
   const r2=box.getBoundingClientRect();scrollBy(0,r2.top+fy*r2.height-innerHeight/2);
   m.scrollLeft=fx*m.scrollWidth-m.clientWidth/2;
   clearTimeout(drawT);drawT=setTimeout(drawPages,220);
@@ -384,6 +385,12 @@ function setCm(cm){
 }
 $('szDn').onclick=()=>setCm(+(curCm(sel)-0.1).toFixed(1));
 $('szUp').onclick=()=>setCm(+(curCm(sel)+0.1).toFixed(1));
+$('zVal').addEventListener('focus',e=>{e.target.value=Math.round(zoom*100);e.target.select()});
+$('zVal').addEventListener('change',e=>{const v=parseFloat(String(e.target.value).replace(',','.'));if(v>0)setZoom(v/100);e.target.value=Math.round(zoom*100)+'%';e.target.blur()});
+$('zVal').addEventListener('blur',e=>{e.target.value=Math.round(zoom*100)+'%'});
+$('zVal').addEventListener('keydown',e=>{if(e.key==='Enter')e.target.blur()});
+$('szVal').addEventListener('focus',e=>e.target.select());
+$('szVal').addEventListener('keydown',e=>{if(e.key==='Enter')e.target.blur()});
 $('szVal').addEventListener('change',e=>{setCm(parseFloat(String(e.target.value).replace(',','.')));$('szVal').value=sel?curCm(sel).toFixed(1):''});
 function remove(p){p.el.remove();placed=placed.filter(q=>q!==p);persist();if(sel===p){sel=null;showSize()}}
 document.addEventListener('keydown',e=>{
