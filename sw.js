@@ -1,5 +1,5 @@
 // Офлайн-кеш для «Печатки й підпис»
-const CACHE = 'pechatky-v18';
+const CACHE = 'pechatky-v19';
 const OWN = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'icon-maskable.png', 'favicon.svg', 'editor.html'];
 const LIBS = [
   'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
@@ -20,7 +20,13 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   const own = url.origin === location.origin;
-  if (own) {
+  if (own && url.pathname.includes('/x2t/')) {
+    // конвертер великий і не змінюється — спочатку кеш
+    e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(r => {
+      if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
+      return r;
+    })));
+  } else if (own) {
     // свої файли: спочатку мережа (щоб оновлення підтягувались), без мережі — кеш
     e.respondWith(fetch(req).then(r => {
       const copy = r.clone(); caches.open(CACHE).then(c => c.put(req, copy)); return r;

@@ -288,6 +288,7 @@ addEventListener('dragleave',e=>{if(!hasFiles(e))return;if(--dragN<=0)dropOff()}
 addEventListener('drop',e=>{
   if(!hasFiles(e))return;e.preventDefault();dropOff();
   const all=Array.from(e.dataTransfer.files),fs=all.filter(f=>/pdf|png|jpe?g/i.test(f.type+f.name));
+  if(!fs.length&&all.some(f=>/\.docx?$/i.test(f.name))){toast('Файли Word відкривайте в «Редакторі Word» (кнопка вгорі)');return}
   if(!fs.length){toast('Підтримуються PDF, PNG і JPG');return}
   if(fs.length<all.length)toast('Пропущено файлів не того формату: '+(all.length-fs.length));
   openFiles(fs,docs.length>0);

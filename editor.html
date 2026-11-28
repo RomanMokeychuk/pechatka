@@ -66,7 +66,7 @@ h3{margin:26px 0 0;font-size:15px;text-align:left}
     <div><b>Відбиток</b><small>редактор Word</small></div>
   </a>
   <label class="fname" id="fnBox" hidden><input id="fn" type="text" spellcheck="false" aria-label="Назва файлу"><span>.docx</span></label>
-  <button class="btn" id="openBtn">Відкрити .docx</button>
+  <button class="btn" id="openBtn">Відкрити файл</button>
   <button class="btn" id="tplBtn" hidden title="Зберегти цей документ як шаблон для нових заявок">Як шаблон</button>
   <button class="btn" id="docxBtn" disabled>Зберегти DOCX</button>
   <button class="btn main" id="pdfBtn" disabled title="Зробити PDF і відкрити його для печатки">PDF і печатка →</button>
@@ -74,18 +74,18 @@ h3{margin:26px 0 0;font-size:15px;text-align:left}
 <div id="toolbar"></div>
 <main>
   <div class="start" id="start">
-    <b>Перетягніть сюди файл .docx</b>
-    <p class="hint">Або натисніть «Відкрити .docx». Старі файли .doc спершу збережіть у Word як .docx.</p>
-    <p><button class="btn main" id="openBtn2">Відкрити .docx</button></p>
+    <b>Перетягніть сюди файл .doc або .docx</b>
+    <p class="hint">Або натисніть «Відкрити файл». Старі .doc перетворюються в .docx автоматично.</p>
+    <p><button class="btn main" id="openBtn2">Відкрити файл</button></p>
     <div id="draftBox" hidden><button class="btn" id="draftBtn">Продовжити останню чернетку</button></div>
     <h3 id="tplTitle" hidden>Мої шаблони</h3>
     <div class="tpls" id="tpls"></div>
   </div>
   <div id="editor" hidden></div>
 </main>
-<input type="file" id="fIn" accept=".docx,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
+<input type="file" id="fIn" accept=".docx,.doc,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
 <div class="busy" id="busy"><span id="busyT">Зачекайте…</span></div>
-<div class="dropAll" id="dropAll"><div>Відпустіть .docx</div></div>
+<div class="dropAll" id="dropAll"><div>Відпустіть .doc або .docx</div></div>
 <div class="toast" id="toast"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/superdoc@2/dist-cdn/superdoc.min.js"></script>
@@ -142,9 +142,27 @@ async function exportDocx(){
 /* ---------- відкриття ---------- */
 $('openBtn').onclick=$('openBtn2').onclick=()=>$('fIn').click();
 $('fIn').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)openFile(f)};
-function openFile(f){
-  if(/\.doc$/i.test(f.name)){toast('Формат .doc старий. У Word: Файл → Зберегти як → формат .docx, і відкрийте його тут.',7000);return}
-  if(!/\.docx$/i.test(f.name)){toast('Потрібен файл .docx');return}
+const DOCX_MIME='application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+// .doc → .docx прямо в браузері (конвертер OnlyOffice, окремий потік)
+function convertDoc(file){
+  return new Promise(async(res,rej)=>{
+    let w;try{w=new Worker('x2t/convert-worker.js')}catch(e){rej(new Error('браузер не підтримує конвертер'));return}
+    const t=setTimeout(()=>{w.terminate();rej(new Error('конвертація триває задовго'))},180000);
+    w.onmessage=e=>{const d=e.data||{};
+      if(d.stage==='loading')busy('Готую конвертер .doc… (перший раз до 30 с)');
+      else if(d.stage==='converting')busy('Перетворюю .doc у .docx…');
+      else{clearTimeout(t);w.terminate();d.ok?res(new Blob([d.bytes],{type:DOCX_MIME})):rej(new Error(d.error||'невідома помилка'))}};
+    w.onerror=e=>{clearTimeout(t);w.terminate();rej(new Error(e.message||'помилка конвертера'))};
+    const buf=await file.arrayBuffer();w.postMessage({bytes:buf,from:'doc',to:'docx'},[buf]);
+  });
+}
+async function openFile(f){
+  if(/\.doc$/i.test(f.name)){
+    try{const b=await convertDoc(f);busy(null);openDocx(b,f.name)}
+    catch(err){busy(null);toast('Не вдалося відкрити .doc: '+err.message+'. Запасний шлях: у Word «Зберегти як .docx».',8000)}
+    return;
+  }
+  if(!/\.docx$/i.test(f.name)){toast('Потрібен файл .doc або .docx');return}
   openDocx(f,f.name);
 }
 let dragN=0;const hasFiles=e=>e.dataTransfer&&Array.from(e.dataTransfer.types||[]).includes('Files');
