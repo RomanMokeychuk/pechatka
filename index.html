@@ -40,6 +40,8 @@ button{font:inherit;cursor:pointer}
 .btn:focus-visible,.stamp:focus-visible{outline:3px solid var(--gold2);outline-offset:2px}
 .wrap{display:grid;grid-template-columns:300px minmax(0,1fr);min-height:calc(100vh - 73px)}
 aside{background:var(--panel);border-right:1px solid var(--line);padding:18px;display:flex;flex-direction:column;gap:14px}
+aside{position:sticky;top:0;align-self:start;height:100vh;overflow-y:auto}
+.zoom[hidden]{display:none}
 h2{font-size:17px;margin:0}
 .hint{color:var(--mute);font-size:14px;margin:0}
 .lib{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -82,7 +84,7 @@ main{background:var(--desk);padding:24px max(3vw,12px);overflow:auto;position:re
 .card .pv img{max-width:100%;max-height:170px}
 .card input[type=text]{min-height:44px;font:inherit;font-size:16px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
-@media(max-width:760px){.wrap{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid var(--line)}.lib{grid-template-columns:repeat(3,minmax(0,1fr))}.stamp img{height:70px}}
+@media(max-width:760px){.wrap{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid var(--line);position:static;height:auto}.lib{grid-template-columns:repeat(3,minmax(0,1fr))}.stamp img{height:70px}}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 </style>
 </head>
