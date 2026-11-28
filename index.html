@@ -78,7 +78,13 @@ main{background:var(--desk);padding:24px max(3vw,12px);overflow:auto;position:re
 .bar{position:sticky;bottom:0;margin:20px auto 0;max-width:max-content;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px 12px;box-shadow:0 4px 18px rgba(0,0,0,.15);font-size:14px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:10px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;z-index:9}
 .toast.on{opacity:1}
-.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}.seg[hidden]{display:none}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}.seg.three{grid-template-columns:1fr 1fr 1fr}
+.names{display:flex;flex-direction:column;gap:8px;max-height:38vh;overflow-y:auto}
+.names label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--mute)}
+.names .f{display:flex;align-items:center;gap:6px;color:var(--ink);font-size:15px}
+.names input{flex:1;min-height:44px;font:inherit;font-size:16px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.names input:focus{outline:2px solid var(--gold);border-color:var(--gold)}
+.card{max-height:92vh;overflow-y:auto}.seg[hidden]{display:none}
 .seg label{position:relative}.seg input{position:absolute;opacity:0}
 .seg span{display:flex;align-items:center;justify-content:center;text-align:center;min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;font-weight:600;font-size:14px;cursor:pointer}
 .seg input:checked+span{border-color:var(--gold);background:light-dark(#f6efdc,#2a2517);color:var(--gold2)}
@@ -167,12 +173,15 @@ label.chk[hidden]{display:none}
     <label><input type="radio" name="dlm" id="dlSep" checked><span>Кожен файл окремо</span></label>
     <label><input type="radio" name="dlm" id="dlMerge"><span>Все одним PDF</span></label>
   </div>
-  <button class="btn main big" id="dlWith">З печатками</button>
-  <button class="btn big" id="dlNo">Без печаток</button>
-  <button class="btn big" id="dlBoth">Обидва варіанти</button>
+  <div class="seg three">
+    <label><input type="radio" name="dlv" id="dlWith" checked><span>З печатками</span></label>
+    <label><input type="radio" name="dlv" id="dlNo"><span>Без печаток</span></label>
+    <label><input type="radio" name="dlv" id="dlBoth"><span>Обидва</span></label>
+  </div>
+  <div class="names" id="dlNames"></div>
   <label class="chk" id="dlPickBox"><input type="checkbox" id="dlPick">Вибрати, куди зберегти</label>
   <p class="hint" id="dlPickHint" style="font-size:13px;margin:-4px 0 0">Для кількох файлів виберіть окрему папку (наприклад «Підписані»). Chrome не дозволяє зберігати прямо в «Завантаження», «Документи» чи на «Робочий стіл».</p>
-  <div class="row"><button class="btn" id="dlCancel">Скасувати</button></div>
+  <div class="row"><button class="btn" id="dlCancel">Скасувати</button><button class="btn main" id="dlGo">Зберегти</button></div>
 </div></div>
 <div class="toast" id="toast"></div>
 <div class="dropAll" id="dropAll"><div><b>Відпустіть файли</b><span>PDF, PNG або JPG — можна кілька одразу</span></div></div>
@@ -506,6 +515,34 @@ const canPick=!!(window.showSaveFilePicker&&window.showDirectoryPicker)&&!matchM
 try{$('dlPick').checked=canPick&&localStorage.getItem('gd-pick')!=='0'}catch(e){$('dlPick').checked=canPick}
 $('dlPickBox').hidden=!canPick;
 $('dlPick').onchange=e=>{try{localStorage.setItem('gd-pick',e.target.checked?'1':'0')}catch(err){}};
+const custom={};   // назви, які користувач змінив: ключ → назва
+const cleanName=n=>String(n).replace(/\.pdf$/i,'').replace(/[\\/:*?"<>|]+/g,'-').trim();
+function modesNow(){return $('dlBoth').checked?[true,false]:[$('dlWith').checked]}
+function plan(){
+  const merge=docs.length>1&&$('dlMerge').checked;
+  const live=docs.map((d,i)=>i).filter(i=>!docs[i].bad);
+  const day=new Date().toLocaleDateString('uk-UA');const both=$('dlBoth').checked;
+  const outs=[];
+  for(const m of modesNow()){
+    const suf=m?'_з_печаткою':'_без_печатки',lab=m?'з печатками':'без печаток';
+    if(merge)outs.push({key:'all|'+m,def:'Документи_'+day+suf,label:'Все одним файлом'+(both?' · '+lab:''),make:()=>buildMerged(m)});
+    else live.forEach(i=>outs.push({key:i+'|'+docs[i].name+'|'+m,def:baseName(docs[i].name)+(both?suf:''),label:docs[i].name+(both?' · '+lab:''),make:()=>buildPdf(i,m)}));
+  }
+  return outs;
+}
+function renderNames(){
+  const box=$('dlNames');box.textContent='';
+  for(const o of plan()){
+    const l=document.createElement('label');const cap=document.createElement('span');cap.textContent=o.label;
+    const f=document.createElement('div');f.className='f';
+    const inp=document.createElement('input');inp.type='text';inp.value=custom[o.key]??o.def;inp.spellcheck=false;inp.setAttribute('aria-label','Назва файлу');
+    inp.addEventListener('input',()=>{custom[o.key]=inp.value});
+    inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('dlGo').click()}});
+    const ext=document.createElement('span');ext.textContent='.pdf';
+    f.append(inp,ext);l.append(cap,f);box.append(l);
+  }
+}
+for(const id of ['dlSep','dlMerge','dlWith','dlNo','dlBoth'])$(id).addEventListener('change',renderNames);
 $('save').onclick=()=>{
   if(!docs.length)return;
   if(!placed.length){toast('Поставте хоча б одну печатку');return}
@@ -513,28 +550,26 @@ $('save').onclick=()=>{
   $('dlInfo').textContent=(docs.length>1?'Файлів: '+docs.length+' · ':'')+'Печаток: '+placed.length;
   $('dlMergeBox').hidden=docs.length<2;
   $('dlPickHint').hidden=!canPick||docs.length<2;
-  $('dlModal').classList.add('on');$('dlWith').focus();
+  renderNames();
+  $('dlModal').classList.add('on');
+  const first=$('dlNames').querySelector('input');if(first){first.focus();first.select()}
 };
 $('dlCancel').onclick=()=>$('dlModal').classList.remove('on');
-$('dlWith').onclick=()=>doSave([true]);
-$('dlNo').onclick=()=>doSave([false]);
-$('dlBoth').onclick=()=>doSave([true,false]);
+$('dlModal').addEventListener('keydown',e=>{if(e.key==='Escape')$('dlModal').classList.remove('on')});
+$('dlGo').onclick=()=>{
+  const outs=plan();const inputs=$('dlNames').querySelectorAll('input');
+  outs.forEach((o,k)=>{o.name=(cleanName(inputs[k]?inputs[k].value:o.def)||cleanName(o.def)||'документ')+'.pdf'});
+  // однакові назви в одному збереженні — додаємо номер
+  const seen={};outs.forEach(o=>{const b=o.name.slice(0,-4);if(seen[b]){o.name=b+' ('+(++seen[b])+').pdf'}else seen[b]=1});
+  doSave(outs);
+};
 async function uniqueIn(dir,name){
   // не перезаписувати файл з такою ж назвою в папці
   const b=baseName(name);let n=name,i=2;
   while(true){try{await dir.getFileHandle(n);n=b+' ('+(i++)+').pdf'}catch(e){return n}}
 }
-async function doSave(modes){
+async function doSave(outs){
   $('dlModal').classList.remove('on');
-  const merge=docs.length>1&&$('dlMerge').checked;
-  const live=docs.map((d,i)=>i).filter(i=>!docs[i].bad);
-  const day=new Date().toLocaleDateString('uk-UA');
-  const outs=[];
-  for(const m of modes){
-    const suf=m?'_з_печаткою':'_без_печатки';
-    if(merge)outs.push({name:'Документи_'+day+suf+'.pdf',make:()=>buildMerged(m)});
-    else live.forEach(i=>outs.push({name:baseName(docs[i].name)+suf+'.pdf',make:()=>buildPdf(i,m)}));
-  }
   if(!outs.length)return;
   // спочатку вибір місця (поки діє клік), потім збирання файлів
   let file=null,dir=null;
