@@ -31,6 +31,7 @@ button{font:inherit;cursor:pointer}
 .btn:hover{border-color:var(--gold)}.btn.main{background:var(--gold);border-color:var(--gold);color:#fff}
 .btn:disabled{opacity:.45;cursor:default}
 .btn:focus-visible{outline:3px solid var(--gold2);outline-offset:2px}
+.fs{display:flex;gap:4px}.fs .btn{padding:0 12px;min-width:48px;justify-content:center}
 .fname{display:flex;align-items:center;gap:6px;font-weight:800}
 .fname input{font:inherit;font-size:16px;min-height:40px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg);color:var(--ink);width:min(340px,50vw)}
 .fname input:focus{outline:2px solid var(--gold);border-color:var(--gold)}
@@ -72,6 +73,10 @@ dt{font-weight:800;white-space:nowrap}dd{margin:0;color:var(--ink)}
   </a>
   <label class="fname" id="fnBox" hidden><input id="fn" type="text" spellcheck="false" aria-label="Назва файлу"><span>.docx</span></label>
   <button class="btn" id="openBtn">Відкрити файл</button>
+  <div class="fs" id="fsBox" hidden title="Розмір шрифту виділеного тексту, крок 0,5 (можна менше 8)">
+    <button class="btn" id="fsDn" aria-label="Зменшити шрифт">A−</button>
+    <button class="btn" id="fsUp" aria-label="Збільшити шрифт">A+</button>
+  </div>
   <button class="btn" id="helpBtn" title="Що робить кожна кнопка">? Довідка</button>
   <button class="btn" id="tplBtn" hidden title="Зберегти цей документ як шаблон для нових заявок">Як шаблон</button>
   <button class="btn" id="docxBtn" disabled>Зберегти DOCX</button>
@@ -161,7 +166,7 @@ async function openDocx(blob,name){
   try{if(sd&&sd.destroy)sd.destroy()}catch(e){}
   $('editor').textContent='';$('toolbar').textContent='';
   $('start').hidden=true;$('editor').hidden=false;
-  curName=clean(name)||'Документ';$('fn').value=curName;$('fnBox').hidden=false;$('tplBtn').hidden=false;
+  curName=clean(name)||'Документ';$('fn').value=curName;$('fnBox').hidden=false;$('tplBtn').hidden=false;$('fsBox').hidden=false;
   const file=blob instanceof File?blob:new File([blob],curName+'.docx',{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
   let done=false;
   const ready=()=>{if(done)return;done=true;busy(null);$('docxBtn').disabled=false;$('pdfBtn').disabled=false;dirty=false};
@@ -307,6 +312,32 @@ $('editor').addEventListener('input',()=>dirty=true,true);
 $('editor').addEventListener('keyup',()=>dirty=true,true);
 setInterval(async()=>{if(!sd||!dirty)return;dirty=false;try{const b=await exportDocx();await kvSet('draft',{name:curName,blob:b,t:Date.now()})}catch(e){}},30000);
 if(!SDClass())toast('Редактор ще вантажиться або недоступний без інтернету',5000);
+
+/* ---------- розмір шрифту з кроком 0,5 (меню редактора не дає менше 8) ---------- */
+function activeEd(){
+  if(!sd)return null;
+  try{return sd.activeEditor||(sd.getActiveEditor&&sd.getActiveEditor())||sd.editor||(sd.superdocStore&&sd.superdocStore.documents&&sd.superdocStore.documents[0]&&sd.superdocStore.documents[0].getEditor&&sd.superdocStore.documents[0].getEditor())||null}catch(e){return null}
+}
+function curSize(){
+  // поточний розмір читаємо з поля на панелі редактора
+  for(const el of $('toolbar').querySelectorAll('input')){const v=parseFloat(String(el.value).replace(',','.'));if(v>0&&v<400)return v}
+  const t=[...$('toolbar').querySelectorAll('*')].map(e=>e.childElementCount?'':e.textContent.trim()).find(x=>/^\d+(\.\d+)?$/.test(x));
+  return t?parseFloat(t):11;
+}
+function stepSize(d){
+  const ed=activeEd();const c=ed&&ed.commands;
+  const next=Math.max(1,Math.min(400,Math.round((curSize()+d)*2)/2));
+  if(!c||typeof c.setFontSize!=='function'){toast('Не вдалося змінити шрифт цим способом — напишіть, підлаштую');return}
+  let ok=false;
+  try{ok=c.setFontSize(next+'pt')!==false}catch(e){}
+  if(!ok){try{ok=c.setFontSize(next)!==false}catch(e){}}
+  if(ok)toast('Розмір шрифту: '+String(next).replace('.',','),1500);
+  else toast('Виділіть текст, потім натисніть A− чи A+');
+  try{ed.view&&ed.view.focus()}catch(e){}
+}
+for(const id of ['fsDn','fsUp'])$(id).addEventListener('pointerdown',e=>e.preventDefault());   // не знімати виділення
+$('fsDn').onclick=()=>stepSize(-0.5);
+$('fsUp').onclick=()=>stepSize(0.5);
 
 /* ---------- українська для панелі редактора ---------- */
 $('helpBtn').onclick=()=>$('help').hidden=false;
