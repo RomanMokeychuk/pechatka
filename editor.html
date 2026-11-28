@@ -49,6 +49,11 @@ main{padding:20px max(2vw,8px) 60px}
 .tpl button.x{border:0;background:none;color:var(--mute);width:36px;height:36px;border-radius:8px;font-size:18px}
 .tpl button.x:hover{color:var(--danger)}
 h3{margin:26px 0 0;font-size:15px;text-align:left}
+.help{position:fixed;inset:0;z-index:60;background:rgba(20,21,23,.5);display:grid;place-items:center;padding:16px}
+.helpcard{background:var(--panel);border-radius:16px;padding:20px 22px;width:min(640px,100%);max-height:90vh;overflow:auto}
+.hh{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:18px}
+dl{display:grid;grid-template-columns:minmax(90px,max-content) 1fr;gap:8px 16px;margin:12px 0}
+dt{font-weight:800;white-space:nowrap}dd{margin:0;color:var(--ink)}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:10px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;z-index:50}
 .toast.on{opacity:1}
 .busy{position:fixed;inset:0;background:rgba(20,21,23,.5);display:none;place-items:center;z-index:40;color:#fff;font-weight:700;font-size:18px}
@@ -67,6 +72,7 @@ h3{margin:26px 0 0;font-size:15px;text-align:left}
   </a>
   <label class="fname" id="fnBox" hidden><input id="fn" type="text" spellcheck="false" aria-label="Назва файлу"><span>.docx</span></label>
   <button class="btn" id="openBtn">Відкрити файл</button>
+  <button class="btn" id="helpBtn" title="Що робить кожна кнопка">? Довідка</button>
   <button class="btn" id="tplBtn" hidden title="Зберегти цей документ як шаблон для нових заявок">Як шаблон</button>
   <button class="btn" id="docxBtn" disabled>Зберегти DOCX</button>
   <button class="btn main" id="pdfBtn" disabled title="Зробити PDF і відкрити його для печатки">PDF і печатка →</button>
@@ -84,6 +90,36 @@ h3{margin:26px 0 0;font-size:15px;text-align:left}
   <div id="editor" hidden></div>
 </main>
 <input type="file" id="fIn" accept=".docx,.doc,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
+<div class="help" id="help" hidden>
+  <div class="helpcard">
+    <div class="hh"><b>Що робить кожна кнопка</b><button class="btn" id="helpX">Закрити</button></div>
+    <p class="hint">Наведіть мишку на будь-яку кнопку — з'явиться підказка українською. Кнопки зліва направо:</p>
+    <dl>
+      <dt>↶ ↷</dt><dd>Скасувати / повторити дію (Cmd+Z / Cmd+Shift+Z)</dd>
+      <dt>100%</dt><dd>Масштаб сторінки на екрані (на файл не впливає)</dd>
+      <dt>Times New…</dt><dd>Шрифт виділеного тексту</dd>
+      <dt>11</dt><dd>Розмір шрифту</dd>
+      <dt><b>B</b> <i>I</i> <u>U</u> <s>S</s></dt><dd>Жирний, курсив, підкреслений, закреслений</dd>
+      <dt>A</dt><dd>Колір тексту</dd>
+      <dt>Маркер</dt><dd>Виділення тексту кольором (як маркером)</dd>
+      <dt>Ланцюжок</dt><dd>Вставити посилання</dd>
+      <dt>Картинка</dt><dd>Вставити зображення</dd>
+      <dt>Таблиця</dt><dd>Вставити таблицю; поруч — дії з таблицею (додати/видалити рядок чи стовпець, об'єднати клітинки)</dd>
+      <dt>≡</dt><dd>Вирівнювання: ліворуч, по центру, праворуч, по ширині</dd>
+      <dt>Списки</dt><dd>Маркований і нумерований список</dd>
+      <dt>⇤ ⇥</dt><dd>Зменшити / збільшити відступ</dd>
+      <dt>↕</dt><dd>Міжрядковий інтервал</dd>
+      <dt>Пензлик + назва</dt><dd>Стиль абзацу (звичайний текст, заголовки). Назву показує зі стилю документа</dd>
+      <dt>Лінійка</dt><dd>Показати / сховати лінійку</dd>
+      <dt>Валик</dt><dd>Копіювати форматування: клацніть на зразок, потім на текст</dd>
+      <dt>T̸</dt><dd>Прибрати форматування</dd>
+      <dt>Лупа</dt><dd>Пошук у документі (Cmd+F)</dd>
+      <dt>in / cm</dt><dd>Одиниці лінійки (дюйми чи сантиметри)</dd>
+      <dt>Редагування</dt><dd>Режим: редагування, пропозиції (зміни видно іншим кольором) або тільки перегляд</dd>
+    </dl>
+    <p class="hint"><b>Колонтитул.</b> Якщо клацнули у самий верх чи низ аркуша — відкривається редагування колонтитула (решта тексту бліда). Щоб повернутися, натисніть × біля напису «Колонтитул» або клацніть по основному тексту.</p>
+  </div>
+</div>
 <div class="busy" id="busy"><span id="busyT">Зачекайте…</span></div>
 <div class="dropAll" id="dropAll"><div>Відпустіть .doc або .docx</div></div>
 <div class="toast" id="toast"></div>
@@ -260,6 +296,53 @@ $('editor').addEventListener('input',()=>dirty=true,true);
 $('editor').addEventListener('keyup',()=>dirty=true,true);
 setInterval(async()=>{if(!sd||!dirty)return;dirty=false;try{const b=await exportDocx();await kvSet('draft',{name:curName,blob:b,t:Date.now()})}catch(e){}},30000);
 if(!SDClass())toast('Редактор ще вантажиться або недоступний без інтернету',5000);
+
+/* ---------- українська для панелі редактора ---------- */
+$('helpBtn').onclick=()=>$('help').hidden=false;
+$('helpX').onclick=()=>$('help').hidden=true;
+$('help').addEventListener('click',e=>{if(e.target.id==='help')$('help').hidden=true});
+addEventListener('keydown',e=>{if(e.key==='Escape')$('help').hidden=true});
+const UA={
+  'undo':'Скасувати (Cmd+Z)','redo':'Повторити (Cmd+Shift+Z)','zoom':'Масштаб','font':'Шрифт','font family':'Шрифт','font size':'Розмір шрифту',
+  'bold':'Жирний (Cmd+B)','italic':'Курсив (Cmd+I)','underline':'Підкреслений (Cmd+U)','strikethrough':'Закреслений','strike':'Закреслений',
+  'text color':'Колір тексту','color':'Колір тексту','font color':'Колір тексту','highlight':'Виділення кольором','highlight color':'Виділення кольором','text highlight color':'Виділення кольором',
+  'link':'Посилання','insert link':'Вставити посилання','image':'Зображення','insert image':'Вставити зображення',
+  'table':'Таблиця','insert table':'Вставити таблицю','table actions':'Дії з таблицею','table options':'Дії з таблицею',
+  'alignment':'Вирівнювання','align':'Вирівнювання','text align':'Вирівнювання','align left':'Ліворуч','align center':'По центру','align right':'Праворуч','justify':'По ширині',
+  'bullet list':'Маркований список','bulleted list':'Маркований список','numbered list':'Нумерований список','ordered list':'Нумерований список',
+  'decrease indent':'Зменшити відступ','increase indent':'Збільшити відступ','indent left':'Зменшити відступ','indent right':'Збільшити відступ',
+  'line height':'Міжрядковий інтервал','line spacing':'Міжрядковий інтервал','format text':'Стиль тексту','text style':'Стиль тексту','styles':'Стилі',
+  'normal text':'Звичайний текст','normal':'Звичайний','heading 1':'Заголовок 1','heading 2':'Заголовок 2','heading 3':'Заголовок 3','title':'Назва',
+  'ruler':'Лінійка','show ruler':'Показати лінійку','hide ruler':'Сховати лінійку','copy format':'Копіювати форматування','format painter':'Копіювати форматування',
+  'clear formatting':'Прибрати форматування','clear format':'Прибрати форматування','search':'Пошук','find':'Пошук','document mode':'Режим документа',
+  'editing':'Редагування','suggesting':'Пропозиції','viewing':'Перегляд','edit document directly':'Редагувати документ напряму',
+  'edits become suggestions':'Зміни стають пропозиціями','view clean version of document only':'Тільки перегляд',
+  'header':'Колонтитул','footer':'Нижній колонтитул','options':'Параметри','close':'Закрити','overflow':'Ще','more':'Ще',
+  'add comment':'Додати коментар','comment':'Коментар','track changes':'Відстежувати зміни','accept':'Прийняти','reject':'Відхилити',
+  'insert row above':'Вставити рядок вище','insert row below':'Вставити рядок нижче','insert column left':'Вставити стовпець ліворуч','insert column right':'Вставити стовпець праворуч',
+  'delete row':'Видалити рядок','delete column':'Видалити стовпець','delete table':'Видалити таблицю','merge cells':'Об\'єднати клітинки','split cell':'Розділити клітинку',
+  'cut':'Вирізати','copy':'Копіювати','paste':'Вставити','in':'дюйми','cm':'см','inches':'дюйми','centimeters':'сантиметри',
+  'different first page':'Окремий для першої сторінки','different odd & even pages':'Різний для парних і непарних','remove header':'Видалити колонтитул','remove footer':'Видалити нижній колонтитул',
+  'page break':'Розрив сторінки','print':'Друк','download':'Завантажити'
+};
+const tr=t=>{if(!t)return null;const k=String(t).trim().toLowerCase().replace(/\s+/g,' ');return UA[k]||null};
+function translate(root){
+  if(!root)return;
+  root.querySelectorAll('[aria-label],[title],[data-tooltip],[data-title]').forEach(el=>{
+    for(const a of ['aria-label','title','data-tooltip','data-title']){const v=el.getAttribute(a);const u=tr(v);if(u&&v!==u)el.setAttribute(a,u)}
+    const al=el.getAttribute('aria-label');if(al&&!el.getAttribute('title')&&el.matches('button,[role=button],[role=menuitem],[role=option]'))el.setAttribute('title',al);
+  });
+  const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;
+  while(n=w.nextNode()){
+    const pe=n.parentElement;if(!pe||pe.closest('.ProseMirror,[contenteditable=true]'))continue;   // текст документа не чіпаємо
+    if(root===$('editor')&&!pe.closest('button,[role=button],[role=menuitem],[class*=label],[class*=badge],[class*=tooltip],[class*=header-footer],[class*=dropdown]'))continue;
+    const u=tr(n.nodeValue);if(u)n.nodeValue=n.nodeValue.replace(n.nodeValue.trim(),u);
+  }
+}
+let trT=null;
+const mo=new MutationObserver(()=>{clearTimeout(trT);trT=setTimeout(()=>{mo.disconnect();try{translate($('toolbar'));translate($('editor'));document.querySelectorAll('body > div:not(#help):not(#busy):not(#dropAll)').forEach(translate)}finally{observe()}},80)});
+const observe=()=>mo.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-label','title','data-tooltip']});
+observe();
 }
 </script>
 </body>
