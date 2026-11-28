@@ -241,9 +241,39 @@ async function openDoc(file){
   try{
     docBytes=file.type==='application/pdf'||/\.pdf$/i.test(file.name)?new Uint8Array(await file.arrayBuffer()):await imageToPdf(file);
   }catch(err){toast('Цей файл не вдалося відкрити');return}
-  docName=file.name.replace(/\.[^.]+$/,'');placed=[];sel=null;
-  $('drop').hidden=true;$('bar').hidden=false;$('docName').textContent=file.name;$('save').disabled=false;
+  await showDoc(docBytes,file.name,[]);persist();
+}
+async function showDoc(bytes,fullName,saved){
+  docBytes=bytes;fullDocName=fullName;docName=fullName.replace(/\.[^.]+$/,'');placed=[];sel=null;showSize();
+  $('drop').hidden=true;$('bar').hidden=false;$('docName').textContent=fullName;$('save').disabled=false;
   await renderPages();
+  for(const q of saved||[]){
+    const st=stamps.find(t=>t.id===q.sid);if(!st||!pages[q.page])continue;
+    const p={id:Math.random().toString(36).slice(2),s:st,page:q.page,x:+q.x,y:+q.y,w:+q.w};
+    placed.push(p);drawPlaced(p);
+  }
+}
+/* ---------- збереження відкритого документа між перезавантаженнями (IndexedDB) ---------- */
+let fullDocName='';
+function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('vidbytok',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+async function idbDo(mode,fn){const db=await idb();return new Promise((res,rej)=>{const t=db.transaction('kv',mode);const r=fn(t.objectStore('kv'));t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error)})}
+let persistT=null;
+function persist(){
+  clearTimeout(persistT);
+  persistT=setTimeout(()=>{
+    if(!docBytes)return;
+    const st={bytes:docBytes,name:fullDocName,placed:placed.map(p=>({sid:p.s.id,page:p.page,x:p.x,y:p.y,w:p.w}))};
+    idbDo('readwrite',o=>o.put(st,'doc')).catch(()=>{});
+  },300);
+}
+function forgetDoc(){clearTimeout(persistT);idbDo('readwrite',o=>o.delete('doc')).catch(()=>{})}
+async function restoreDoc(){
+  try{
+    const st=await idbDo('readonly',o=>o.get('doc'));
+    if(!st||!st.bytes||docBytes)return;
+    if(!window.pdfjsLib||!window.PDFLib)return;
+    await showDoc(new Uint8Array(st.bytes),String(st.name||'документ.pdf'),Array.isArray(st.placed)?st.placed:[]);
+  }catch(e){}
 }
 let pdfDoc=null,zoom=1,drawTok=0,drawT=null;
 function baseW(){const m=$('main'),cs=getComputedStyle(m);return Math.max(260,Math.min(m.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight),900))}
@@ -311,7 +341,7 @@ function place(s){
   const w=Math.min(1,s.cm/pageCm(pi));const h=w*r.width/s.ar;
   const cy=Math.min(Math.max((innerHeight/2-r.top)/r.height,0.1),0.9);
   const p={id:Math.random().toString(36).slice(2),s,page:pi,x:0.5-w/2,y:Math.max(0,cy-h/r.height/2),w};
-  placed.push(p);drawPlaced(p);select(p);
+  placed.push(p);drawPlaced(p);select(p);persist();
 }
 function drawPlaced(p){
   const page=pages[p.page].el;const d=document.createElement('div');d.className='pl';
@@ -327,7 +357,7 @@ function drawPlaced(p){
     const mv=ev=>{const dx=(ev.clientX-sx)/R.width,dy=(ev.clientY-sy)/R.height;
       if(rs){p.w=Math.max(0.03,Math.min(1,ow+dx))}else{p.x=ox+dx;p.y=oy+dy}
       p.x=Math.min(Math.max(p.x,-p.w/2),1-p.w/2);p.y=Math.min(Math.max(p.y,-0.05),0.98);pos(p)};
-    const up=()=>{d.removeEventListener('pointermove',mv);d.removeEventListener('pointerup',up);
+    const up=()=>{d.removeEventListener('pointermove',mv);d.removeEventListener('pointerup',up);persist();
       if(rs)rememberSize(p);showSize()};
     d.addEventListener('pointermove',mv);d.addEventListener('pointerup',up);
   });
@@ -348,21 +378,21 @@ function setCm(cm){
   const p=sel,cx=p.x+p.w/2,cy=p.y+p.w/p.s.ar*(pages[p.page].el.clientWidth/pages[p.page].el.clientHeight)/2;
   p.w=Math.min(1,cm/pageCm(p.page));
   p.x=cx-p.w/2;p.y=cy-p.w/p.s.ar*(pages[p.page].el.clientWidth/pages[p.page].el.clientHeight)/2;
-  pos(p);rememberSize(p);showSize();
+  pos(p);rememberSize(p);showSize();persist();
 }
 $('szDn').onclick=()=>setCm(+(curCm(sel)-0.1).toFixed(1));
 $('szUp').onclick=()=>setCm(+(curCm(sel)+0.1).toFixed(1));
 $('szVal').addEventListener('change',e=>{setCm(parseFloat(String(e.target.value).replace(',','.')));$('szVal').value=sel?curCm(sel).toFixed(1):''});
-function remove(p){p.el.remove();placed=placed.filter(q=>q!==p);if(sel===p){sel=null;showSize()}}
+function remove(p){p.el.remove();placed=placed.filter(q=>q!==p);persist();if(sel===p){sel=null;showSize()}}
 document.addEventListener('keydown',e=>{
   if(!sel||/INPUT|TEXTAREA/.test(document.activeElement.tagName))return;
   if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();remove(sel);return}
   const st=e.shiftKey?0.01:0.002,m={ArrowLeft:[-st,0],ArrowRight:[st,0],ArrowUp:[0,-st],ArrowDown:[0,st]}[e.key];
-  if(m){e.preventDefault();sel.x+=m[0];sel.y+=m[1];pos(sel)}
+  if(m){e.preventDefault();sel.x+=m[0];sel.y+=m[1];pos(sel);persist()}
 });
 addEventListener('resize',()=>{if(!pages.length)return;const w=baseW()*zoom;pages.forEach(p=>p.el.style.width=w+'px');placed.forEach(pos);clearTimeout(drawT);drawT=setTimeout(drawPages,300)});
-$('clearAll').onclick=()=>{placed.forEach(p=>p.el.remove());placed=[];sel=null;showSize()};
-$('closeDoc').onclick=()=>{drawTok++;pdfDoc=null;zoom=1;docBytes=null;placed=[];pages=[];sel=null;$('pages').textContent='';$('drop').hidden=false;$('bar').hidden=true;$('save').disabled=true;showSize()};
+$('clearAll').onclick=()=>{placed.forEach(p=>p.el.remove());placed=[];sel=null;showSize();persist()};
+$('closeDoc').onclick=()=>{forgetDoc();drawTok++;pdfDoc=null;zoom=1;docBytes=null;placed=[];pages=[];sel=null;$('pages').textContent='';$('drop').hidden=false;$('bar').hidden=true;$('save').disabled=true;showSize()};
 
 /* ---------- збереження ---------- */
 function b64(src){const s=atob(src.split(',')[1]);const u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u}
@@ -423,6 +453,7 @@ $('fBak').onchange=async e=>{
   }catch(err){toast('Це не файл резервної копії')}
 };
 renderLib();
+restoreDoc();
 }
 </script>
 </body>
