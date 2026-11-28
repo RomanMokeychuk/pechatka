@@ -78,6 +78,10 @@ main{background:var(--desk);padding:24px max(3vw,12px);overflow:auto;position:re
 .bar{position:sticky;bottom:0;margin:20px auto 0;max-width:max-content;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px 12px;box-shadow:0 4px 18px rgba(0,0,0,.15);font-size:14px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:10px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;z-index:9}
 .toast.on{opacity:1}
+.dropAll{position:fixed;inset:0;z-index:10;display:none;place-items:center;background:rgba(20,21,23,.55);pointer-events:none;padding:24px}
+.dropAll.on{display:grid}
+.dropAll div{border:3px dashed var(--gold);border-radius:22px;background:var(--panel);padding:40px 48px;text-align:center;width:min(560px,100%)}
+.dropAll b{display:block;font-size:26px;margin-bottom:6px}.dropAll span{color:var(--mute)}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;place-items:center;z-index:8;padding:16px}
 .modal.on{display:grid}
 .card{background:var(--panel);border-radius:16px;padding:20px;width:min(420px,100%);display:flex;flex-direction:column;gap:12px}
@@ -147,6 +151,7 @@ main{background:var(--desk);padding:24px max(3vw,12px);overflow:auto;position:re
   <div class="row"><button class="btn" id="mCancel">Скасувати</button><button class="btn main" id="mOk">Зберегти</button></div>
 </div></div>
 <div class="toast" id="toast"></div>
+<div class="dropAll" id="dropAll"><div><b>Відпустіть файл</b><span>PDF, PNG або JPG відкриється для підпису</span></div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
@@ -227,10 +232,19 @@ $('mOk').onclick=async()=>{
 /* ---------- документ ---------- */
 $('openDoc').onclick=$('openDoc2').onclick=()=>$('fDoc').click();
 $('fDoc').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)openDoc(f)};
-const drop=$('main');
-drop.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('Files')){e.preventDefault();$('drop').classList.add('over')}});
-drop.addEventListener('dragleave',()=>$('drop').classList.remove('over'));
-drop.addEventListener('drop',e=>{$('drop').classList.remove('over');const f=e.dataTransfer.files[0];if(f){e.preventDefault();openDoc(f)}});
+// перетягування файлу в будь-яке місце вікна
+let dragN=0;
+const hasFiles=e=>e.dataTransfer&&Array.from(e.dataTransfer.types||[]).includes('Files');
+const dropOff=()=>{dragN=0;$('dropAll').classList.remove('on');$('drop').classList.remove('over')};
+addEventListener('dragenter',e=>{if(!hasFiles(e))return;e.preventDefault();dragN++;$('dropAll').classList.add('on');$('drop').classList.add('over')});
+addEventListener('dragover',e=>{if(!hasFiles(e))return;e.preventDefault();e.dataTransfer.dropEffect='copy'});
+addEventListener('dragleave',e=>{if(!hasFiles(e))return;if(--dragN<=0)dropOff()});
+addEventListener('drop',e=>{
+  if(!hasFiles(e))return;e.preventDefault();dropOff();
+  const f=e.dataTransfer.files[0];if(!f)return;
+  if(!/pdf|png|jpe?g/i.test(f.type+f.name)){toast('Підтримуються PDF, PNG і JPG');return}
+  openDoc(f);
+});
 
 async function imageToPdf(file){
   const bytes=new Uint8Array(await file.arrayBuffer());const pdf=await PDFLib.PDFDocument.create();
