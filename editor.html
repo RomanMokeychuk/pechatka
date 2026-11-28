@@ -33,7 +33,7 @@ button{font:inherit;cursor:pointer}
 .btn:focus-visible{outline:3px solid var(--gold2);outline-offset:2px}
 .fs{display:flex;gap:4px}.fs .btn{padding:0 12px;min-width:48px;justify-content:center}
 .fname{display:flex;align-items:center;gap:6px;font-weight:800}
-.fname input{font:inherit;font-size:16px;min-height:40px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg);color:var(--ink);width:min(340px,50vw)}
+.fname input{font:inherit;font-size:16px;min-height:40px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg);color:var(--ink);width:min(260px,24vw)}
 .fname input:focus{outline:2px solid var(--gold);border-color:var(--gold)}
 .fname span{color:var(--mute);font-weight:600}
 #toolbar{background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:69px;z-index:15}
@@ -72,7 +72,7 @@ dt{font-weight:800;white-space:nowrap}dd{margin:0;color:var(--ink)}
     <div><b>Відбиток</b><small>редактор Word</small></div>
   </a>
   <label class="fname" id="fnBox" hidden><input id="fn" type="text" spellcheck="false" aria-label="Назва файлу"><span>.docx</span></label>
-  <button class="btn" id="openBtn">Відкрити файл</button>
+  <button class="btn" id="openBtn">Відкрити</button>
   <div class="fs" id="fsBox" hidden title="Розмір шрифту виділеного тексту, крок 0,5 (можна менше 8)">
     <button class="btn" id="fsDn" aria-label="Зменшити шрифт">A−</button>
     <button class="btn" id="fsUp" aria-label="Збільшити шрифт">A+</button>
@@ -324,16 +324,31 @@ function curSize(){
   const t=[...$('toolbar').querySelectorAll('*')].map(e=>e.childElementCount?'':e.textContent.trim()).find(x=>/^\d+(\.\d+)?$/.test(x));
   return t?parseFloat(t):11;
 }
-function stepSize(d){
-  const ed=activeEd();const c=ed&&ed.commands;
+async function tryCmd(cmd,vals){
+  for(const v of vals){
+    try{
+      const r=cmd.executeAsync?await cmd.executeAsync(v):cmd.execute?await cmd.execute(v):undefined;
+      if(r===true||(r&&typeof r==='object'&&r.success!==false))return true;
+    }catch(e){}
+  }
+  return false;
+}
+async function stepSize(d){
   const next=Math.max(1,Math.min(400,Math.round((curSize()+d)*2)/2));
-  if(!c||typeof c.setFontSize!=='function'){toast('Не вдалося змінити шрифт цим способом — напишіть, підлаштую');return}
+  const vals=[next,String(next),next+'pt',{value:next},{fontSize:next},{fontSize:next+'pt'}];
   let ok=false;
-  try{ok=c.setFontSize(next+'pt')!==false}catch(e){}
-  if(!ok){try{ok=c.setFontSize(next)!==false}catch(e){}}
+  // 1) новий інтерфейс команд SuperDoc: superdoc.ui.commands
+  const ui=sd&&sd.ui&&sd.ui.commands;
+  if(ui&&typeof ui.get==='function'){
+    let ids=['font-size','fontSize','fontsize','setFontSize','font_size'];
+    try{const all=(ui.list&&ui.list())||(ui.keys&&ui.keys())||[];const extra=[...all].map(x=>typeof x==='string'?x:(x&&x.id)).filter(x=>x&&/font.?size/i.test(x));ids=extra.concat(ids)}catch(e){}
+    for(const id of ids){let c=null;try{c=ui.get(id)}catch(e){}if(c&&await tryCmd(c,vals)){ok=true;break}}
+  }
+  // 2) старий спосіб: команди редактора
+  if(!ok){const ed=activeEd();const c=ed&&ed.commands;
+    if(c&&typeof c.setFontSize==='function'){for(const v of [next+'pt',next]){try{if(c.setFontSize(v)!==false){ok=true;break}}catch(e){}}}}
   if(ok)toast('Розмір шрифту: '+String(next).replace('.',','),1500);
-  else toast('Виділіть текст, потім натисніть A− чи A+');
-  try{ed.view&&ed.view.focus()}catch(e){}
+  else toast('Не вдалося змінити шрифт — напишіть, підлаштую');
 }
 for(const id of ['fsDn','fsUp'])$(id).addEventListener('pointerdown',e=>e.preventDefault());   // не знімати виділення
 $('fsDn').onclick=()=>stepSize(-0.5);
