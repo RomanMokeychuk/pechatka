@@ -57,7 +57,10 @@ main{background:var(--desk);padding:24px max(3vw,12px);overflow:auto;position:re
 .drop{max-width:640px;margin:8vh auto;border:2px dashed light-dark(#a9a69e,#45474c);border-radius:18px;padding:48px 24px;text-align:center;background:var(--bg)}
 .drop.over{border-color:var(--gold);background:light-dark(#f6efdc,#2a2517)}
 .drop b{display:block;font-size:22px;margin-bottom:6px}
-.pages{display:flex;flex-direction:column;align-items:center;gap:22px}
+.pages{display:flex;flex-direction:column;align-items:center;gap:22px;width:max-content;min-width:100%;margin-top:10px}
+.zoom{display:flex;align-items:center;gap:4px}
+.zoom .btn{padding:0 12px;min-width:44px;justify-content:center}
+#zVal{min-width:58px;text-align:center;font-weight:600;font-variant-numeric:tabular-nums}
 .page{position:relative;background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.22);line-height:0}
 .page canvas{display:block;width:100%;height:auto}
 .pnum{position:absolute;left:-2px;top:-20px;font-size:12px;color:var(--mute);line-height:1}
@@ -109,6 +112,12 @@ main{background:var(--desk);padding:24px max(3vw,12px);overflow:auto;position:re
     <div class="pages" id="pages"></div>
     <div class="bar" id="bar" hidden>
       <span id="docName"></span>
+      <div class="zoom">
+        <button class="btn" id="zOut" title="Зменшити (Ctrl −)">−</button>
+        <span id="zVal">100%</span>
+        <button class="btn" id="zIn" title="Збільшити (Ctrl +)">+</button>
+        <button class="btn" id="zFit" title="По ширині (Ctrl 0)">По ширині</button>
+      </div>
       <button class="btn" id="clearAll">Прибрати всі печатки</button>
       <button class="btn" id="closeDoc">Закрити</button>
     </div>
@@ -224,22 +233,60 @@ async function openDoc(file){
   $('drop').hidden=true;$('bar').hidden=false;$('docName').textContent=file.name;$('save').disabled=false;
   await renderPages();
 }
+let pdfDoc=null,zoom=1,drawTok=0,drawT=null;
+function baseW(){const m=$('main'),cs=getComputedStyle(m);return Math.max(260,Math.min(m.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight),900))}
 async function renderPages(){
-  const box=$('pages');box.textContent='';pages=[];
-  let pdf;try{pdf=await pdfjsLib.getDocument({data:docBytes.slice(0)}).promise}catch(err){toast('PDF пошкоджений або захищений паролем');return}
-  const avail=Math.min(box.clientWidth||800,900);
-  for(let n=1;n<=pdf.numPages;n++){
-    const pg=await pdf.getPage(n);const vp1=pg.getViewport({scale:1});
-    const scale=avail/vp1.width*Math.min(2,window.devicePixelRatio||1)*1.2;const vp=pg.getViewport({scale});
-    const div=document.createElement('div');div.className='page';div.style.width=avail+'px';
-    const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
-    const lbl=document.createElement('span');lbl.className='pnum';lbl.textContent='Сторінка '+n+' з '+pdf.numPages;
+  const box=$('pages');box.textContent='';pages=[];zoom=1;
+  try{pdfDoc=await pdfjsLib.getDocument({data:docBytes.slice(0)}).promise}catch(err){pdfDoc=null;toast('PDF пошкоджений або захищений паролем');return}
+  const w=baseW();
+  for(let n=1;n<=pdfDoc.numPages;n++){
+    const pg=await pdfDoc.getPage(n);const vp1=pg.getViewport({scale:1});
+    const div=document.createElement('div');div.className='page';div.style.width=w+'px';
+    const c=document.createElement('canvas');c.width=Math.round(vp1.width);c.height=Math.round(vp1.height);
+    const lbl=document.createElement('span');lbl.className='pnum';lbl.textContent='Сторінка '+n+' з '+pdfDoc.numPages;
     div.append(lbl,c);box.append(div);
-    await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
-    pages.push({el:div,rot:pg.rotate||0});
-    div.addEventListener('pointerdown',e=>{if(e.target===c)select(null)});
+    pages.push({el:div,pg,c,ar:vp1.width/vp1.height});
+    div.addEventListener('pointerdown',e=>{if(e.target.tagName==='CANVAS')select(null)});
+  }
+  $('zVal').textContent='100%';
+  await drawPages();
+}
+async function drawPages(){
+  // перемальовує сторінки в якості під поточний масштаб
+  const tok=++drawTok;const dpr=Math.min(2,window.devicePixelRatio||1);
+  for(const p of pages){
+    const cssW=p.el.clientWidth;const vp1=p.pg.getViewport({scale:1});
+    const scale=Math.min(cssW*dpr*1.15,5000)/vp1.width;const vp=p.pg.getViewport({scale});
+    if(Math.abs(p.c.width-vp.width)<2&&p.drawn)continue;
+    const c=document.createElement('canvas');c.width=Math.round(vp.width);c.height=Math.round(vp.height);
+    try{await p.pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise}catch(e){return}
+    if(tok!==drawTok)return;
+    p.c.replaceWith(c);p.c=c;p.drawn=true;
   }
 }
+function setZoom(z){
+  if(!pages.length)return;
+  z=Math.min(4,Math.max(0.4,z));if(Math.abs(z-zoom)<0.001)return;
+  const box=$('pages'),r=box.getBoundingClientRect();
+  const fy=(innerHeight/2-r.top)/r.height,m=$('main');const fx=(m.scrollLeft+m.clientWidth/2)/Math.max(1,m.scrollWidth);
+  zoom=z;const w=baseW()*zoom;
+  pages.forEach(p=>p.el.style.width=w+'px');placed.forEach(pos);
+  $('zVal').textContent=Math.round(zoom*100)+'%';
+  const r2=box.getBoundingClientRect();scrollBy(0,r2.top+fy*r2.height-innerHeight/2);
+  m.scrollLeft=fx*m.scrollWidth-m.clientWidth/2;
+  clearTimeout(drawT);drawT=setTimeout(drawPages,220);
+}
+$('zIn').onclick=()=>setZoom(zoom*1.25);
+$('zOut').onclick=()=>setZoom(zoom/1.25);
+$('zFit').onclick=()=>setZoom(1);
+// Ctrl + колесо / щипок на тачпаді Mac
+$('main').addEventListener('wheel',e=>{if(!pages.length||!(e.ctrlKey||e.metaKey))return;e.preventDefault();setZoom(zoom*Math.exp(-e.deltaY*0.01))},{passive:false});
+document.addEventListener('keydown',e=>{
+  if(!pages.length||!(e.ctrlKey||e.metaKey))return;
+  if(e.key==='='||e.key==='+'){e.preventDefault();setZoom(zoom*1.25)}
+  else if(e.key==='-'){e.preventDefault();setZoom(zoom/1.25)}
+  else if(e.key==='0'){e.preventDefault();setZoom(1)}
+});
 function visiblePage(){
   let best=0,bv=-1;const mh=innerHeight;
   pages.forEach((p,i)=>{const r=p.el.getBoundingClientRect();const v=Math.min(r.bottom,mh)-Math.max(r.top,0);if(v>bv){bv=v;best=i}});
@@ -282,9 +329,9 @@ document.addEventListener('keydown',e=>{
   const st=e.shiftKey?0.01:0.002,m={ArrowLeft:[-st,0],ArrowRight:[st,0],ArrowUp:[0,-st],ArrowDown:[0,st]}[e.key];
   if(m){e.preventDefault();sel.x+=m[0];sel.y+=m[1];pos(sel)}
 });
-addEventListener('resize',()=>placed.forEach(pos));
+addEventListener('resize',()=>{if(!pages.length)return;const w=baseW()*zoom;pages.forEach(p=>p.el.style.width=w+'px');placed.forEach(pos);clearTimeout(drawT);drawT=setTimeout(drawPages,300)});
 $('clearAll').onclick=()=>{placed.forEach(p=>p.el.remove());placed=[];sel=null};
-$('closeDoc').onclick=()=>{docBytes=null;placed=[];pages=[];sel=null;$('pages').textContent='';$('drop').hidden=false;$('bar').hidden=true;$('save').disabled=true};
+$('closeDoc').onclick=()=>{drawTok++;pdfDoc=null;zoom=1;docBytes=null;placed=[];pages=[];sel=null;$('pages').textContent='';$('drop').hidden=false;$('bar').hidden=true;$('save').disabled=true};
 
 /* ---------- збереження ---------- */
 function b64(src){const s=atob(src.split(',')[1]);const u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u}
