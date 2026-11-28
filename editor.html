@@ -125,6 +125,7 @@ dt{font-weight:800;white-space:nowrap}dd{margin:0;color:var(--ink)}
 <div class="toast" id="toast"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/superdoc@2/dist-cdn/superdoc.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@superdoc/fonts/dist/superdoc-fonts.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
 <script>
@@ -144,6 +145,15 @@ function SDClass(){const g=window.SuperDoc;return g&&(typeof g==='function'?g:g.
 let sd=null,curName='',dirty=false;
 const clean=n=>String(n||'').replace(/\.(docx?|pdf)$/i,'').replace(/[\\/:*?"<>|]+/g,'-').trim();
 
+// шрифти з тими ж розмірами, що й у Word (Times New Roman → Liberation Serif тощо),
+// щоб редактор правильно рахував ширину рядків і букви не налазили одна на одну
+function fontPack(){
+  const F=window.SuperDocFonts;if(!F)return undefined;
+  try{
+    if(typeof F.createSuperDocFonts==='function')return F.createSuperDocFonts({include:['Times New Roman','Arial','Calibri','Cambria','Courier New']});
+    return F.superdocFonts;
+  }catch(e){return F.superdocFonts}
+}
 async function openDocx(blob,name){
   const SD=SDClass();
   if(!SD){toast('Редактор не завантажився — перевірте інтернет і оновіть сторінку',6000);return}
@@ -158,6 +168,7 @@ async function openDocx(blob,name){
   try{
     sd=new SD({
       selector:'#editor',toolbar:'#toolbar',document:file,documentMode:'editing',
+      fonts:fontPack(),
       user:{name:'Grandar',email:'mrs@grandarltd.com'},
       onReady:ready,
       onContentError:({error})=>{busy(null);toast('Не вдалося прочитати документ: '+(error&&error.message||'помилка'),6000)},
