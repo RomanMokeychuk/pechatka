@@ -63,7 +63,7 @@ main{background:var(--desk);padding:24px max(3vw,12px);overflow:auto;position:re
 .pages{display:flex;flex-direction:column;align-items:center;gap:22px;width:max-content;min-width:100%;margin-top:10px}
 .zoom{display:flex;align-items:center;gap:4px}
 .zoom .btn{padding:0 12px;min-width:44px;justify-content:center}
-#szVal{width:64px;min-height:44px;font:inherit;font-size:16px;text-align:center;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+#szVal,#txVal{width:64px;min-height:44px;font:inherit;font-size:16px;text-align:center;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
 #zVal{width:76px;min-height:44px;font:inherit;font-size:16px;font-weight:600;text-align:center;font-variant-numeric:tabular-nums;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
 #zVal:focus,#szVal:focus{outline:2px solid var(--gold);border-color:var(--gold)}
 .page{position:relative;background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.22);line-height:0}
@@ -78,6 +78,18 @@ main{background:var(--desk);padding:24px max(3vw,12px);overflow:auto;position:re
 .bar{position:sticky;bottom:0;margin:20px auto 0;max-width:max-content;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px 12px;box-shadow:0 4px 18px rgba(0,0,0,.15);font-size:14px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:10px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;z-index:9}
 .toast.on{opacity:1}
+.btn.big{min-height:52px;justify-content:center;font-size:16px}
+.btn:disabled{opacity:.45;cursor:default}
+#txB.on{background:var(--ink);color:var(--panel)}
+.pl.white{background:#fff;outline:1px dashed #b9b6ad}
+.pl.white.sel{outline:1px dashed var(--gold)}
+.pl.text{cursor:default;line-height:0}
+.pl.text .ed{display:block;white-space:pre;min-width:1ch;line-height:1.25;color:#000;font-family:"Times New Roman",Times,"Liberation Serif",serif;outline:none;cursor:text;padding:0;caret-color:var(--gold)}
+.pl.text .ed:empty::before{content:'Текст';color:#9a978f}
+.pl.text{outline:1px dashed transparent}
+.pl.text:hover,.pl.text.sel{outline-color:var(--gold)}
+.pl .g{position:absolute;left:-26px;top:-2px;width:22px;height:22px;border-radius:6px;background:var(--gold);color:#fff;font-size:14px;line-height:22px;text-align:center;cursor:move;display:none}
+.pl.text.sel .g,.pl.text:hover .g{display:block}
 .dropAll{position:fixed;inset:0;z-index:10;display:none;place-items:center;background:rgba(20,21,23,.55);pointer-events:none;padding:24px}
 .dropAll.on{display:grid}
 .dropAll div{border:3px dashed var(--gold);border-radius:22px;background:var(--panel);padding:40px 48px;text-align:center;width:min(560px,100%)}
@@ -101,7 +113,7 @@ main{background:var(--desk);padding:24px max(3vw,12px);overflow:auto;position:re
 <path d="M118 300 C150 232 196 214 196 258 C196 300 160 320 178 286 C196 252 236 230 250 266 C262 296 286 300 306 264 C322 236 342 230 350 252 C358 274 376 276 448 228" fill="none" stroke="#f3e3ae" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/>
 </svg><div><b>Відбиток</b><small>печатки й підпис</small></div></div>
   <button class="btn" id="openDoc">Відкрити документ</button>
-  <button class="btn main" id="save" disabled>Зберегти підписаний PDF</button>
+  <button class="btn main" id="save" disabled>Зберегти PDF</button>
 </header>
 <div class="wrap">
   <aside>
@@ -137,6 +149,15 @@ main{background:var(--desk);padding:24px max(3vw,12px);overflow:auto;position:re
         <label><input id="szVal" type="number" min="1" max="15" step="0.1" inputmode="decimal" aria-label="Діаметр печатки, см"> см</label>
         <button class="btn" id="szUp" title="Більше">+</button>
       </div>
+      <div class="zoom" id="txBox" hidden>
+        <span>Текст:</span>
+        <button class="btn" id="txDn" title="Менший шрифт">−</button>
+        <label><input id="txVal" type="number" min="5" max="72" step="0.5" inputmode="decimal" aria-label="Розмір шрифту, pt"> pt</label>
+        <button class="btn" id="txUp" title="Більший шрифт">+</button>
+        <button class="btn" id="txB" title="Жирний"><b>Ж</b></button>
+      </div>
+      <button class="btn" id="addText" title="Додати текст на сторінку">+ Текст</button>
+      <button class="btn" id="addWhite" title="Білий прямокутник, щоб закрити старий текст">Замазати</button>
       <button class="btn" id="clearAll">Прибрати всі печатки</button>
       <button class="btn" id="closeDoc">Закрити</button>
     </div>
@@ -149,6 +170,14 @@ main{background:var(--desk);padding:24px max(3vw,12px);overflow:auto;position:re
   <div class="pv"><img id="mImg" alt=""></div>
   <input type="text" id="mName" placeholder="Назва, напр. «Печатка + підпис директора»" maxlength="60">
   <div class="row"><button class="btn" id="mCancel">Скасувати</button><button class="btn main" id="mOk">Зберегти</button></div>
+</div></div>
+<div class="modal" id="dlModal"><div class="card">
+  <h2>Що завантажити?</h2>
+  <p class="hint" id="dlInfo"></p>
+  <button class="btn main big" id="dlWith">З печатками</button>
+  <button class="btn big" id="dlNo">Без печаток (тільки зміни)</button>
+  <button class="btn big" id="dlBoth">Обидва файли</button>
+  <div class="row"><button class="btn" id="dlCancel">Скасувати</button></div>
 </div></div>
 <div class="toast" id="toast"></div>
 <div class="dropAll" id="dropAll"><div><b>Відпустіть файл</b><span>PDF, PNG або JPG відкриється для підпису</span></div></div>
@@ -265,8 +294,10 @@ async function showDoc(bytes,fullName,saved){
   $('drop').hidden=true;$('bar').hidden=false;$('docName').textContent=fullName;$('save').disabled=false;
   await renderPages();
   for(const q of saved||[]){
-    const st=stamps.find(t=>t.id===q.sid);if(!st||!pages[q.page])continue;
-    const p={id:Math.random().toString(36).slice(2),s:st,page:q.page,x:+q.x,y:+q.y,w:+q.w};
+    if(!pages[q.page])continue;const kind=q.kind||'stamp';
+    const p={id:Math.random().toString(36).slice(2),kind,page:q.page,x:+q.x,y:+q.y,w:+q.w,h:+q.h||0};
+    if(kind==='stamp'){p.s=stamps.find(t=>t.id===q.sid);if(!p.s)continue}
+    if(kind==='text'){p.text=String(q.text||'');p.size=+q.size||11;p.bold=!!q.bold;if(!p.text.trim())continue}
     placed.push(p);drawPlaced(p);
   }
 }
@@ -279,7 +310,7 @@ function persist(){
   clearTimeout(persistT);
   persistT=setTimeout(()=>{
     if(!docBytes)return;
-    const st={bytes:docBytes,name:fullDocName,placed:placed.map(p=>({sid:p.s.id,page:p.page,x:p.x,y:p.y,w:p.w}))};
+    const st={bytes:docBytes,name:fullDocName,placed:placed.map(p=>({kind:p.kind,sid:p.s&&p.s.id,page:p.page,x:p.x,y:p.y,w:p.w,h:p.h,text:p.text,size:p.size,bold:p.bold}))};
     idbDo('readwrite',o=>o.put(st,'doc')).catch(()=>{});
   },300);
 }
@@ -351,105 +382,186 @@ function visiblePage(){
   pages.forEach((p,i)=>{const r=p.el.getBoundingClientRect();const v=Math.min(r.bottom,mh)-Math.max(r.top,0);if(v>bv){bv=v;best=i}});
   return best;
 }
+const uid=()=>Math.random().toString(36).slice(2);
+// ширина сторінки в пунктах і см (A4 = 595 pt = 21 см)
+function pagePt(i){return pages[i].pg.getViewport({scale:1}).width}
+function pageCm(i){return pagePt(i)/72*2.54}
+function viewCenterY(r){return Math.min(Math.max((innerHeight/2-r.top)/r.height,0.08),0.9)}
 function place(s){
   if(!pages.length){toast('Спочатку відкрийте документ');return}
-  const pi=visiblePage();const el=pages[pi].el;const r=el.getBoundingClientRect();
+  const pi=visiblePage();const r=pages[pi].el.getBoundingClientRect();
   if(!(s.cm>0))s.cm=4;
-  const w=Math.min(1,s.cm/pageCm(pi));const h=w*r.width/s.ar;
-  const cy=Math.min(Math.max((innerHeight/2-r.top)/r.height,0.1),0.9);
-  const p={id:Math.random().toString(36).slice(2),s,page:pi,x:0.5-w/2,y:Math.max(0,cy-h/r.height/2),w};
-  placed.push(p);drawPlaced(p);select(p);persist();
+  const w=Math.min(1,s.cm/pageCm(pi));const hf=w*r.width/s.ar/r.height;
+  const p={id:uid(),kind:'stamp',s,page:pi,x:0.5-w/2,y:Math.max(0,viewCenterY(r)-hf/2),w};
+  addItem(p);
 }
+function addText(){
+  if(!pages.length){toast('Спочатку відкрийте документ');return}
+  const pi=visiblePage();const r=pages[pi].el.getBoundingClientRect();
+  const p={id:uid(),kind:'text',page:pi,x:0.3,y:viewCenterY(r),w:0.2,h:0.02,text:'',size:lastSize,bold:false};
+  addItem(p);setTimeout(()=>{p.ed.focus()},30);
+}
+function addWhite(){
+  if(!pages.length){toast('Спочатку відкрийте документ');return}
+  const pi=visiblePage();const r=pages[pi].el.getBoundingClientRect();
+  const p={id:uid(),kind:'white',page:pi,x:0.35,y:viewCenterY(r)-0.015,w:0.3,h:0.03};
+  addItem(p);
+}
+function addItem(p){placed.push(p);drawPlaced(p);select(p);persist()}
+let lastSize=11;
 function drawPlaced(p){
-  const page=pages[p.page].el;const d=document.createElement('div');d.className='pl';
-  const im=document.createElement('img');im.src=p.s.src;im.alt='';
+  const page=pages[p.page].el;const d=document.createElement('div');d.className='pl '+p.kind;
   const h=document.createElement('div');h.className='h';
   const x=document.createElement('button');x.className='d';x.textContent='×';x.title='Прибрати';
   x.onpointerdown=e=>e.stopPropagation();x.onclick=()=>remove(p);
-  d.append(im,h,x);page.append(d);p.el=d;pos(p);
+  if(p.kind==='stamp'){const im=document.createElement('img');im.src=p.s.src;im.alt='';d.append(im)}
+  if(p.kind==='text'){
+    const g=document.createElement('div');g.className='g';g.title='Перетягнути';g.textContent='⠿';
+    const ed=document.createElement('div');ed.className='ed';ed.contentEditable='true';ed.spellcheck=false;ed.textContent=p.text;
+    ed.addEventListener('input',()=>{p.text=ed.innerText.replace(/\n$/,'');measure(p);persist()});
+    ed.addEventListener('focus',()=>select(p));
+    ed.addEventListener('paste',e=>{e.preventDefault();document.execCommand('insertText',false,(e.clipboardData||window.clipboardData).getData('text/plain'))});
+    ed.addEventListener('blur',()=>{if(!p.text.trim())remove(p)});
+    d.append(g,ed);p.ed=ed;
+  }
+  d.append(h,x);page.append(d);p.el=d;pos(p);
   d.addEventListener('pointerdown',e=>{
-    if(e.target===x)return;e.preventDefault();select(p);
-    const R=page.getBoundingClientRect();const sx=e.clientX,sy=e.clientY,ox=p.x,oy=p.y,ow=p.w;const rs=e.target===h;
+    if(e.target===x)return;
+    if(p.kind==='text'&&e.target.closest('.ed')){select(p);return}   // клік у тексті — редагування
+    e.preventDefault();select(p);
+    const R=page.getBoundingClientRect();const sx=e.clientX,sy=e.clientY,ox=p.x,oy=p.y,ow=p.w,oh=p.h;const rs=e.target===h;
     d.setPointerCapture(e.pointerId);
     const mv=ev=>{const dx=(ev.clientX-sx)/R.width,dy=(ev.clientY-sy)/R.height;
-      if(rs){p.w=Math.max(0.03,Math.min(1,ow+dx))}else{p.x=ox+dx;p.y=oy+dy}
-      p.x=Math.min(Math.max(p.x,-p.w/2),1-p.w/2);p.y=Math.min(Math.max(p.y,-0.05),0.98);pos(p)};
+      if(rs&&p.kind==='stamp'){p.w=Math.max(0.03,Math.min(1,ow+dx))}
+      else if(rs&&p.kind==='white'){p.w=Math.max(0.01,Math.min(1,ow+dx));p.h=Math.max(0.005,Math.min(1,oh+dy))}
+      else if(rs&&p.kind==='text'){p.size=Math.max(5,Math.min(72,+(osz*(1+dx/Math.max(0.02,ow))).toFixed(1)));lastSize=p.size}
+      else{p.x=ox+dx;p.y=oy+dy}
+      p.x=Math.min(Math.max(p.x,-p.w/2),1-p.w/2);p.y=Math.min(Math.max(p.y,-0.05),0.98);pos(p);showSize()};
+    const osz=p.size;
     const up=()=>{d.removeEventListener('pointermove',mv);d.removeEventListener('pointerup',up);persist();
-      if(rs)rememberSize(p);showSize()};
+      if(rs&&p.kind==='stamp')rememberSize(p);showSize()};
     d.addEventListener('pointermove',mv);d.addEventListener('pointerup',up);
   });
 }
-function pos(p){const R=pages[p.page].el;const W=R.clientWidth,H=R.clientHeight;
-  Object.assign(p.el.style,{left:p.x*W+'px',top:p.y*H+'px',width:p.w*W+'px',height:p.w*W/p.s.ar+'px'})}
-function select(p){if(sel&&sel.el)sel.el.classList.remove('sel');sel=p;if(p)p.el.classList.add('sel');showSize()}
-// ширина сторінки в см (A4 = 21 см)
-function pageCm(i){return pages[i].pg.getViewport({scale:1}).width/72*2.54}
+function pos(p){
+  const R=pages[p.page].el;const W=R.clientWidth,H=R.clientHeight;
+  const st={left:p.x*W+'px',top:p.y*H+'px'};
+  if(p.kind==='stamp'){st.width=p.w*W+'px';st.height=p.w*W/p.s.ar+'px'}
+  else if(p.kind==='white'){st.width=p.w*W+'px';st.height=p.h*H+'px'}
+  else{st.fontSize=p.size*W/pagePt(p.page)+'px';st.fontWeight=p.bold?'700':'400'}
+  Object.assign(p.el.style,st);
+  if(p.kind==='text')measure(p);
+}
+function measure(p){const R=pages[p.page].el;const e=p.ed;if(!e)return;p.w=e.offsetWidth/R.clientWidth;p.h=e.offsetHeight/R.clientHeight}
+function select(p){
+  if(sel===p){showSize();return}
+  if(sel&&sel.el)sel.el.classList.remove('sel');sel=p;if(p)p.el.classList.add('sel');showSize();
+}
 function curCm(p){return p.w*pageCm(p.page)}
 function showSize(){
-  $('szBox').hidden=!sel;
-  if(sel&&document.activeElement!==$('szVal'))$('szVal').value=curCm(sel).toFixed(1);
+  $('szBox').hidden=!(sel&&sel.kind==='stamp');$('txBox').hidden=!(sel&&sel.kind==='text');
+  if(sel&&sel.kind==='stamp'&&document.activeElement!==$('szVal'))$('szVal').value=curCm(sel).toFixed(1);
+  if(sel&&sel.kind==='text'){if(document.activeElement!==$('txVal'))$('txVal').value=sel.size;$('txB').classList.toggle('on',!!sel.bold)}
 }
 function rememberSize(p){p.s.cm=+curCm(p).toFixed(2);delete p.s.w;lsSave()}
 function setCm(cm){
-  if(!sel||!(cm>0))return;cm=Math.min(15,Math.max(0.5,cm));
-  const p=sel,cx=p.x+p.w/2,cy=p.y+p.w/p.s.ar*(pages[p.page].el.clientWidth/pages[p.page].el.clientHeight)/2;
-  p.w=Math.min(1,cm/pageCm(p.page));
-  p.x=cx-p.w/2;p.y=cy-p.w/p.s.ar*(pages[p.page].el.clientWidth/pages[p.page].el.clientHeight)/2;
+  if(!sel||sel.kind!=='stamp'||!(cm>0))return;cm=Math.min(15,Math.max(0.5,cm));
+  const p=sel,k=pages[p.page].el.clientWidth/pages[p.page].el.clientHeight,cx=p.x+p.w/2,cy=p.y+p.w/p.s.ar*k/2;
+  p.w=Math.min(1,cm/pageCm(p.page));p.x=cx-p.w/2;p.y=cy-p.w/p.s.ar*k/2;
   pos(p);rememberSize(p);showSize();persist();
 }
+function setPt(v){if(!sel||sel.kind!=='text'||!(v>0))return;sel.size=Math.min(72,Math.max(5,+v.toFixed(1)));lastSize=sel.size;pos(sel);showSize();persist()}
 $('szDn').onclick=()=>setCm(+(curCm(sel)-0.1).toFixed(1));
 $('szUp').onclick=()=>setCm(+(curCm(sel)+0.1).toFixed(1));
+$('txDn').onclick=()=>setPt(sel.size-1);
+$('txUp').onclick=()=>setPt(sel.size+1);
+$('txB').onclick=()=>{if(!sel||sel.kind!=='text')return;sel.bold=!sel.bold;pos(sel);showSize();persist()};
+$('addText').onclick=addText;$('addWhite').onclick=addWhite;
 $('zVal').addEventListener('focus',e=>{e.target.value=Math.round(zoom*100);e.target.select()});
 $('zVal').addEventListener('change',e=>{const v=parseFloat(String(e.target.value).replace(',','.'));if(v>0)setZoom(v/100);e.target.value=Math.round(zoom*100)+'%';e.target.blur()});
 $('zVal').addEventListener('blur',e=>{e.target.value=Math.round(zoom*100)+'%'});
-$('zVal').addEventListener('keydown',e=>{if(e.key==='Enter')e.target.blur()});
+for(const id of ['zVal','szVal','txVal'])$(id).addEventListener('keydown',e=>{if(e.key==='Enter')e.target.blur()});
 $('szVal').addEventListener('focus',e=>e.target.select());
-$('szVal').addEventListener('keydown',e=>{if(e.key==='Enter')e.target.blur()});
-$('szVal').addEventListener('change',e=>{setCm(parseFloat(String(e.target.value).replace(',','.')));$('szVal').value=sel?curCm(sel).toFixed(1):''});
-function remove(p){p.el.remove();placed=placed.filter(q=>q!==p);persist();if(sel===p){sel=null;showSize()}}
+$('txVal').addEventListener('focus',e=>e.target.select());
+$('szVal').addEventListener('change',e=>{setCm(parseFloat(String(e.target.value).replace(',','.')));showSize()});
+$('txVal').addEventListener('change',e=>{setPt(parseFloat(String(e.target.value).replace(',','.')));showSize()});
+// кнопки панелі не знімають виділення з тексту
+for(const id of ['txDn','txUp','txB','szDn','szUp'])$(id).addEventListener('pointerdown',e=>e.preventDefault());
+function remove(p){if(!p.el.isConnected&&!placed.includes(p))return;p.el.remove();placed=placed.filter(q=>q!==p);persist();if(sel===p){sel=null;showSize()}}
 document.addEventListener('keydown',e=>{
-  if(!sel||/INPUT|TEXTAREA/.test(document.activeElement.tagName))return;
+  const a=document.activeElement;
+  if(!sel||/INPUT|TEXTAREA/.test(a.tagName)||a.isContentEditable)return;
   if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();remove(sel);return}
+  if(e.key==='Escape'){select(null);return}
   const st=e.shiftKey?0.01:0.002,m={ArrowLeft:[-st,0],ArrowRight:[st,0],ArrowUp:[0,-st],ArrowDown:[0,st]}[e.key];
   if(m){e.preventDefault();sel.x+=m[0];sel.y+=m[1];pos(sel);persist()}
 });
 addEventListener('resize',()=>{if(!pages.length)return;const w=baseW()*zoom;pages.forEach(p=>p.el.style.width=w+'px');placed.forEach(pos);clearTimeout(drawT);drawT=setTimeout(drawPages,300)});
-$('clearAll').onclick=()=>{placed.forEach(p=>p.el.remove());placed=[];sel=null;showSize();persist()};
+$('clearAll').onclick=()=>{
+  const st=placed.filter(p=>p.kind==='stamp');if(!st.length){toast('Печаток на документі немає');return}
+  st.forEach(p=>p.el.remove());placed=placed.filter(p=>p.kind!=='stamp');if(sel&&sel.kind==='stamp')sel=null;showSize();persist();
+};
 $('closeDoc').onclick=()=>{forgetDoc();drawTok++;pdfDoc=null;zoom=1;docBytes=null;placed=[];pages=[];sel=null;$('pages').textContent='';$('drop').hidden=false;$('bar').hidden=true;$('save').disabled=true;showSize()};
 
 /* ---------- збереження ---------- */
 function b64(src){const s=atob(src.split(',')[1]);const u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u}
-async function buildPdf(){
+const FONT='"Times New Roman", Times, "Liberation Serif", serif';
+// текст малюється картинкою у високій якості — кирилиця працює без вбудовування шрифтів
+function textPng(p,wPt,hPt){
+  const k=6,c=document.createElement('canvas');c.width=Math.max(1,Math.ceil(wPt*k));c.height=Math.max(1,Math.ceil(hPt*k));
+  const x=c.getContext('2d');x.fillStyle='#000';x.textBaseline='top';
+  x.font=(p.bold?'700 ':'400 ')+(p.size*k)+'px '+FONT;
+  const lh=p.size*1.25*k,pad=(lh-p.size*k)/2;
+  String(p.text).split('\n').forEach((ln,i)=>x.fillText(ln,0,i*lh+pad));
+  return b64(c.toDataURL('image/png'));
+}
+async function buildPdf(withStamps){
   const pdf=await PDFLib.PDFDocument.load(docBytes,{ignoreEncryption:true});const all=pdf.getPages();const cache={};
-  for(const p of placed){
-    const pg=all[p.page];const im=cache[p.s.id]||(cache[p.s.id]=await pdf.embedPng(b64(p.s.src)));
+  const order=['white','text','stamp'];
+  const items=placed.filter(p=>(withStamps||p.kind!=='stamp')&&!(p.kind==='text'&&!p.text.trim())).sort((a,b)=>order.indexOf(a.kind)-order.indexOf(b.kind));
+  for(const p of items){
+    const pg=all[p.page];if(!pg)continue;
     const cb=pg.getCropBox();const rot=((pg.getRotation().angle%360)+360)%360;
     const vw=rot%180?cb.height:cb.width,vh=rot%180?cb.width:cb.height;   // розмір як на екрані
-    const w=p.w*vw,h=w/p.s.ar,sx=p.x*vw,sy=p.y*vh;                      // зверху-зліва, екранні одиниці
+    const w=p.w*vw,h=p.kind==='stamp'?w/p.s.ar:p.h*vh,sx=p.x*vw,sy=p.y*vh;
     const o=rot===90?{x:cb.x+sy+h,y:cb.y+sx,r:90}
       :rot===180?{x:cb.x+cb.width-sx,y:cb.y+sy+h,r:180}
       :rot===270?{x:cb.x+cb.width-sy-h,y:cb.y+cb.height-sx,r:270}
       :{x:cb.x+sx,y:cb.y+cb.height-sy-h,r:0};
-    pg.drawImage(im,{x:o.x,y:o.y,width:w,height:h,rotate:PDFLib.degrees(o.r)});
+    const opt={x:o.x,y:o.y,width:w,height:h,rotate:PDFLib.degrees(o.r)};
+    if(p.kind==='white'){pg.drawRectangle({...opt,color:PDFLib.rgb(1,1,1),borderWidth:0});continue}
+    const im=p.kind==='stamp'?(cache[p.s.id]||(cache[p.s.id]=await pdf.embedPng(b64(p.s.src)))):await pdf.embedPng(textPng(p,w,h));
+    pg.drawImage(im,opt);
   }
   return await pdf.save();
 }
-let dl=null;
-$('save').onclick=async()=>{
+$('save').onclick=()=>{
   if(!docBytes)return;
-  if(!placed.length){toast('Поставте хоча б одну печатку');return}
+  if(!placed.length){toast('Поставте печатку або внесіть зміни');return}
+  if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+  const ns=placed.filter(p=>p.kind==='stamp').length,ne=placed.length-ns;
+  $('dlInfo').textContent='Печаток: '+ns+' · Змін у тексті: '+ne;
+  $('dlNo').disabled=!ns;$('dlBoth').disabled=!ns;$('dlWith').disabled=false;
+  $('dlModal').classList.add('on');$('dlWith').focus();
+};
+$('dlCancel').onclick=()=>$('dlModal').classList.remove('on');
+$('dlWith').onclick=()=>doSave([true]);
+$('dlNo').onclick=()=>doSave([false]);
+$('dlBoth').onclick=()=>doSave([true,false]);
+async function doSave(modes){
+  $('dlModal').classList.remove('on');
   const b=$('save');b.disabled=true;b.textContent='Зберігаю…';
   try{
-    const out=await buildPdf();const name=docName+'_підписано.pdf';
-    const file=new File([out],name,{type:'application/pdf'});
+    const files=[];
+    for(const m of modes){const out=await buildPdf(m);files.push(new File([out],docName+(m?'_з_печаткою':'_без_печатки')+'.pdf',{type:'application/pdf'}))}
     const phone=matchMedia('(pointer:coarse)').matches;
-    if(phone&&navigator.canShare&&navigator.canShare({files:[file]})){
+    if(phone&&navigator.canShare&&navigator.canShare({files})){
       // на телефоні: меню «Поділитися» — Viber, Telegram, Файли, пошта
-      try{await navigator.share({files:[file],title:name})}catch(err){if(err&&err.name!=='AbortError')fallbackDl(out,name)}
-    }else fallbackDl(out,name);
+      try{await navigator.share({files,title:files[0].name})}catch(err){if(err&&err.name!=='AbortError')files.forEach(f=>fallbackDl(f,f.name))}
+    }else{for(const f of files){fallbackDl(f,f.name);await new Promise(r=>setTimeout(r,400))}}
   }catch(err){toast('Не вдалося зберегти PDF')}
-  b.disabled=false;b.textContent='Зберегти підписаний PDF';
-};
+  b.disabled=false;b.textContent='Зберегти PDF';
+}
 function fallbackDl(out,name){
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([out],{type:'application/pdf'}));a.download=name;
   document.body.append(a);a.click();a.remove();toast('Файл: '+name);

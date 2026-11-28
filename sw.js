@@ -1,5 +1,5 @@
 // Офлайн-кеш для «Печатки й підпис»
-const CACHE = 'pechatky-v8';
+const CACHE = 'pechatky-v9';
 const OWN = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'icon-maskable.png', 'favicon.svg'];
 const LIBS = [
   'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
