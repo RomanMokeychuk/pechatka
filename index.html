@@ -295,8 +295,20 @@ $('mOk').onclick=async()=>{
 };
 
 /* ---------- документ ---------- */
-$('openDoc').onclick=$('openDoc2').onclick=()=>{appendMode=false;$('fDoc').click()};
-$('addDoc').onclick=()=>{appendMode=true;$('fDoc').click()};
+// де можливо — системне вікно вибору: так сайт знає, з якої папки файл
+async function pickFiles(append){
+  if(window.showOpenFilePicker&&!matchMedia('(pointer:coarse)').matches){
+    let hs;
+    try{hs=await showOpenFilePicker({multiple:true,id:'vidbytok-open',types:[{description:'PDF або фото',accept:{'application/pdf':['.pdf'],'image/png':['.png'],'image/jpeg':['.jpg','.jpeg']}}]})}
+    catch(err){if(err&&err.name==='AbortError')return;appendMode=append;$('fDoc').click();return}
+    const fs=[];for(const h of hs){try{fs.push(await h.getFile())}catch(e){}}
+    if(fs.length)openFiles(fs,append,hs);
+    return;
+  }
+  appendMode=append;$('fDoc').click();
+}
+$('openDoc').onclick=$('openDoc2').onclick=()=>pickFiles(false);
+$('addDoc').onclick=()=>pickFiles(true);
 $('fDoc').onchange=e=>{const fs=Array.from(e.target.files);e.target.value='';if(fs.length)openFiles(fs,appendMode)};
 // перетягування файлу в будь-яке місце вікна
 let dragN=0;
@@ -307,11 +319,13 @@ addEventListener('dragover',e=>{if(!hasFiles(e))return;e.preventDefault();e.data
 addEventListener('dragleave',e=>{if(!hasFiles(e))return;if(--dragN<=0)dropOff()});
 addEventListener('drop',e=>{
   if(!hasFiles(e))return;e.preventDefault();dropOff();
+  // «ручки» файлів беремо одразу, поки подія жива — потім вони недоступні
+  const hp=Array.from(e.dataTransfer.items||[]).filter(i=>i.kind==='file').map(i=>i.getAsFileSystemHandle?i.getAsFileSystemHandle().catch(()=>null):Promise.resolve(null));
   const all=Array.from(e.dataTransfer.files),fs=all.filter(f=>/pdf|png|jpe?g/i.test(f.type+f.name));
   if(!fs.length&&all.some(f=>/\.docx?$/i.test(f.name))){toast('Файли Word не підтримуються — збережіть документ як PDF і перетягніть сюди');return}
   if(!fs.length){toast('Підтримуються PDF, PNG і JPG');return}
   if(fs.length<all.length)toast('Пропущено файлів не того формату: '+(all.length-fs.length));
-  openFiles(fs,docs.length>0);
+  Promise.all(hp).then(hs=>openFiles(fs,docs.length>0,hs),()=>openFiles(fs,docs.length>0));
 });
 
 async function imageToPdf(file){
@@ -325,10 +339,13 @@ async function fileToDoc(f){
   const isPdf=f.type==='application/pdf'||/\.pdf$/i.test(f.name);
   return {name:f.name,bytes:isPdf?new Uint8Array(await f.arrayBuffer()):await imageToPdf(f)};
 }
-async function openFiles(files,append){
+async function openFiles(files,append,handles){
   if(!window.pdfjsLib||!window.PDFLib){toast('Бібліотеки PDF не завантажились — перевірте інтернет');return}
   const add=[];
-  for(const f of files){try{add.push(await fileToDoc(f))}catch(err){toast('Не вдалося відкрити: '+f.name)}}
+  for(const f of files){
+    try{const d=await fileToDoc(f);const h=(handles||[]).find(x=>x&&x.kind==='file'&&x.name===f.name);if(h)d.handle=h;add.push(d)}
+    catch(err){toast('Не вдалося відкрити: '+f.name)}
+  }
   if(!add.length)return;
   const keep=append&&docs.length;
   await showDocs(keep?docs.concat(add):add,keep?serialize():[],keep?removedList():[]);persist();
@@ -358,8 +375,8 @@ function persist(){
   clearTimeout(persistT);
   persistT=setTimeout(()=>{
     if(!docs.length)return;
-    const st={docs:docs.map(d=>({name:d.name,bytes:d.bytes})),placed:serialize(),removed:removedList()};
-    idbDo('readwrite',o=>o.put(st,'doc')).catch(()=>{});
+    const st={docs:docs.map(d=>({name:d.name,bytes:d.bytes,handle:d.handle||null})),placed:serialize(),removed:removedList()};
+    idbDo('readwrite',o=>o.put(st,'doc')).catch(()=>{st.docs.forEach(d=>d.handle=null);idbDo('readwrite',o=>o.put(st,'doc')).catch(()=>{})});
   },300);
 }
 function forgetDoc(){clearTimeout(persistT);idbDo('readwrite',o=>o.delete('doc')).catch(()=>{})}
@@ -370,7 +387,7 @@ async function restoreDoc(){
     if(!window.pdfjsLib||!window.PDFLib)return;
     const list=Array.isArray(st.docs)?st.docs:st.bytes?[{name:st.name,bytes:st.bytes}]:[];
     if(!list.length)return;
-    await showDocs(list.map(d=>({name:String(d.name||'документ.pdf'),bytes:new Uint8Array(d.bytes)})),Array.isArray(st.placed)?st.placed:[],Array.isArray(st.removed)?st.removed:[]);
+    await showDocs(list.map(d=>({name:String(d.name||'документ.pdf'),bytes:new Uint8Array(d.bytes),handle:d.handle||null})),Array.isArray(st.placed)?st.placed:[],Array.isArray(st.removed)?st.removed:[]);
   }catch(e){}
 }
 let pdfDoc=null,zoom=1,drawTok=0,drawT=null;
@@ -595,8 +612,8 @@ function plan(){
   const outs=[];
   for(const m of modesNow()){
     const suf=m?'_з_печаткою':'_без_печатки',lab=m?'з печатками':'без печаток';
-    if(merge)outs.push({key:'all|'+m,def:'Документи_'+day+suf,label:'Все одним файлом'+(both?' · '+lab:''),make:()=>buildMerged(m)});
-    else live.forEach(i=>outs.push({key:i+'|'+docs[i].name+'|'+m,def:baseName(docs[i].name)+(both?suf:''),label:docs[i].name+(both?' · '+lab:''),make:()=>buildPdf(i,m)}));
+    if(merge)outs.push({src:live[0],key:'all|'+m,def:'Документи_'+day+suf,label:'Все одним файлом'+(both?' · '+lab:''),make:()=>buildMerged(m)});
+    else live.forEach(i=>outs.push({src:i,key:i+'|'+docs[i].name+'|'+m,def:baseName(docs[i].name)+(both?suf:''),label:docs[i].name+(both?' · '+lab:''),make:()=>buildPdf(i,m)}));
   }
   return outs;
 }
@@ -646,8 +663,10 @@ async function doSave(outs){
   let file=null,dir=null;
   if(canPick&&$('dlPick').checked){
     try{
-      if(outs.length===1)file=await showSaveFilePicker({suggestedName:outs[0].name,id:'vidbytok',types:[{description:'PDF',accept:{'application/pdf':['.pdf']}}]});
-      else dir=await showDirectoryPicker({id:'vidbytok',mode:'readwrite'});
+      // вікно відкривається в тій же папці, звідки взято файл
+      const h=docs[outs[0].src]&&docs[outs[0].src].handle;const where=h?{startIn:h}:{id:'vidbytok'};
+      if(outs.length===1)file=await showSaveFilePicker({...where,suggestedName:outs[0].name,types:[{description:'PDF',accept:{'application/pdf':['.pdf']}}]});
+      else dir=await showDirectoryPicker({...where,mode:'readwrite'});
     }catch(err){if(err&&err.name==='AbortError')return;file=dir=null}
   }
   const b=$('save');b.disabled=true;b.textContent='Зберігаю…';
