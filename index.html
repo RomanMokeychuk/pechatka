@@ -211,8 +211,13 @@ label.chk[hidden]{display:none}
   </div>
   <div class="names" id="dlNames"></div>
   <label class="chk" id="dlPickBox"><input type="checkbox" id="dlPick">Вибрати, куди зберегти</label>
-  <p class="hint" id="dlPickHint" style="font-size:13px;margin:-4px 0 0">Для кількох файлів виберіть окрему папку (наприклад «Підписані»). Chrome не дозволяє зберігати прямо в «Завантаження», «Документи» чи на «Робочий стіл».</p>
+  <p class="hint" id="dlPickHint" style="font-size:13px;margin:-4px 0 0">Кожен файл відкриється у вікні «Зберегти як» у тій самій папці, звідки ви його взяли.</p>
   <div class="row"><button class="btn" id="dlCancel">Скасувати</button><button class="btn main" id="dlGo">Зберегти</button></div>
+</div></div>
+<div class="modal" id="nxModal"><div class="card">
+  <h2>Наступний файл</h2>
+  <p class="hint" id="nxInfo"></p>
+  <div class="row"><button class="btn" id="nxStop">Досить</button><button class="btn main" id="nxGo">Зберегти</button></div>
 </div></div>
 <div class="toast" id="toast"></div>
 <button class="btn barOpen" id="barOpen" hidden title="Показати панель">▲ Панель</button>
@@ -651,33 +656,41 @@ $('dlGo').onclick=()=>{
   const seen={};outs.forEach(o=>{const b=o.name.slice(0,-4);if(seen[b]){o.name=b+' ('+(++seen[b])+').pdf'}else seen[b]=1});
   doSave(outs);
 };
-async function uniqueIn(dir,name){
-  // не перезаписувати файл з такою ж назвою в папці
-  const b=baseName(name);let n=name,i=2;
-  while(true){try{await dir.getFileHandle(n);n=b+' ('+(i++)+').pdf'}catch(e){return n}}
+const PDF_TYPES=[{description:'PDF',accept:{'application/pdf':['.pdf']}}];
+// вікно «Зберегти як» відкривається в тій же папці, звідки взято файл
+function pickerFor(o){const h=docs[o.src]&&docs[o.src].handle;return showSaveFilePicker({...(h?{startIn:h}:{id:'vidbytok'}),suggestedName:o.name,types:PDF_TYPES})}
+async function writeTo(fh,o){const w=await fh.createWritable();await w.write(new Blob([await o.make()],{type:'application/pdf'}));await w.close()}
+// кілька файлів: кожен у своє вікно «Зберегти як». Між вікнами — кнопка «Далі»,
+// бо Chrome відкриває вікно збереження тільки після натискання користувача
+function askNext(o,k,n){
+  return new Promise(res=>{
+    $('nxInfo').textContent='Файл '+(k+1)+' з '+n+': '+o.name;$('nxModal').classList.add('on');$('nxGo').focus();
+    $('nxGo').onclick=()=>{$('nxModal').classList.remove('on');res(true)};
+    $('nxStop').onclick=()=>{$('nxModal').classList.remove('on');res(false)};
+  });
 }
 async function doSave(outs){
   $('dlModal').classList.remove('on');
   if(!outs.length)return;
-  // спочатку вибір місця (поки діє клік), потім збирання файлів
-  let file=null,dir=null;
+  const b=$('save');
   if(canPick&&$('dlPick').checked){
-    try{
-      // вікно відкривається в тій же папці, звідки взято файл
-      const h=docs[outs[0].src]&&docs[outs[0].src].handle;const where=h?{startIn:h}:{id:'vidbytok'};
-      if(outs.length===1)file=await showSaveFilePicker({...where,suggestedName:outs[0].name,types:[{description:'PDF',accept:{'application/pdf':['.pdf']}}]});
-      else dir=await showDirectoryPicker({...where,mode:'readwrite'});
-    }catch(err){if(err&&err.name==='AbortError')return;file=dir=null}
+    let saved=0;
+    for(let k=0;k<outs.length;k++){
+      if(k>0&&!(await askNext(outs[k],k,outs.length)))break;
+      let fh;
+      try{fh=await pickerFor(outs[k])}catch(err){if(err&&err.name==='AbortError')continue;toast('Не вдалося відкрити вікно збереження');break}
+      b.disabled=true;b.textContent='Зберігаю…';
+      try{await writeTo(fh,outs[k]);saved++}catch(err){toast('Не вдалося зберегти: '+outs[k].name)}
+      b.disabled=false;b.textContent='Зберегти PDF';
+    }
+    if(saved)toast(saved===1?'Збережено':'Збережено файлів: '+saved);
+    return;
   }
-  const b=$('save');b.disabled=true;b.textContent='Зберігаю…';
+  b.disabled=true;b.textContent='Зберігаю…';
   try{
     const ready=[];
     for(const o of outs)ready.push(new File([await o.make()],o.name,{type:'application/pdf'}));
-    if(file){const w=await file.createWritable();await w.write(ready[0]);await w.close();toast('Збережено: '+file.name)}
-    else if(dir){
-      for(const f of ready){const h=await dir.getFileHandle(await uniqueIn(dir,f.name),{create:true});const w=await h.createWritable();await w.write(f);await w.close()}
-      toast('Збережено файлів: '+ready.length+' у папку «'+dir.name+'»');
-    }else if(matchMedia('(pointer:coarse)').matches&&navigator.canShare&&navigator.canShare({files:ready})){
+    if(matchMedia('(pointer:coarse)').matches&&navigator.canShare&&navigator.canShare({files:ready})){
       // на телефоні: меню «Поділитися» — Viber, Telegram, Файли, пошта
       try{await navigator.share({files:ready,title:ready[0].name})}catch(err){if(err&&err.name!=='AbortError')for(const f of ready)fallbackDl(f,f.name)}
     }else{for(const f of ready){fallbackDl(f,f.name);await new Promise(r=>setTimeout(r,400))}}
